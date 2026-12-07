@@ -705,3 +705,7 @@ This is the working breakdown of what to build, module by module. Section 6 deci
 **Phase 4:** screenshots (`lib/images`, `ScreenshotUploader`), the compounded-return option, export polish.
 
 **Phase 5:** Playwright end-to-end tests for login, add trade, import, offline add then sync, and export; accessibility pass; performance and bundle check; final README.
+
+## Phase 1 implementation notes
+
+The importer uses the confirmed Section 2 duplicate key (date, symbol, direction and result). Apply both SQL migrations in order. The initial migration remains the verbatim Section 3 schema. The second implements atomic imports and restricts the internal seed function. The SQL acceptance check lives in supabase/tests/phase1.sql. See README.md for setup, verification and deployment.
