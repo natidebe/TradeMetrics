@@ -39,8 +39,15 @@ export function AppSync() {
 /** Registers the service worker on every page, so the app installs from the login page too. */
 export function Worker() {
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator)
+    if (!("serviceWorker" in navigator)) return;
+    if (process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    } else {
+      // A worker left from a production run would serve stale files in development.
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((all) => all.forEach((r) => void r.unregister()));
+    }
   }, []);
   return null;
 }
