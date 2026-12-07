@@ -1,12 +1,18 @@
 export default function Offline() {
   return (
     <main className="login">
-      <div className="brand">TradeMetrics</div>
-      <section className="panel">
-        <h1>You’re offline</h1>
-        <p>Reconnect to open your journal and save a trade.</p>
-        <a href="/">Try dashboard again</a>
-      </section>
+      <span className="logo" aria-hidden="true">
+        TM
+      </span>
+      <div className="empty">
+        <h1 style={{ marginBottom: 8 }}>You’re offline</h1>
+        <p>This page has not been opened on this device yet. Reconnect once and it will work offline after that.</p>
+        <div className="actions">
+          <a className="button" href="/">
+            Open dashboard
+          </a>
+        </div>
+      </div>
     </main>
   );
 }

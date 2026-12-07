@@ -1,10 +1,16 @@
 import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Worker } from "@/components/Worker";
 import "./globals.css";
+
+const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+
 export const metadata: Metadata = {
   title: "TradeMetrics",
   description: "Personal trading journal",
   icons: { icon: "/icons/192.png", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "TradeMetrics", statusBarStyle: "default" },
 };
 export const viewport: Viewport = {
   themeColor: "#059669",
@@ -12,7 +18,7 @@ export const viewport: Viewport = {
 };
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <Worker />
         {children}

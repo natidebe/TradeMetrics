@@ -1,6 +1,11 @@
 # TradeMetrics
 
-TradeMetrics is an installable, mobile-first personal trading journal. It has email/password sign-in, trade entry and editing, soft deletion with a ten-second Undo, label settings, Excel import and JSON export (Phase 1). Phase 2 adds the calculation engine in `src/core/calc.ts`, a dashboard with a period selector (`?p=2026-08`, `?p=2026`, `?p=all`), KPI tiles, equity and drawdown chart (additive or compounded), calendar, weekly and monthly totals, a session table, an Analytics page with seven breakdowns, and a trades list with the full filter set in the URL. Offline trade entry is scheduled for Phase 3.
+TradeMetrics is an installable, mobile-first personal trading journal that works offline.
+
+- **Phase 1:** email/password sign-in, label settings, Excel import, JSON export.
+- **Phase 2:** the calculation engine (`src/core/calc.ts`), dashboard with a period selector (`?p=2026-08`, `?p=2026`, `?p=all`), equity and drawdown chart, calendar, Analytics with seven breakdowns, and the full trade filter set.
+- **Phase 3:** every screen reads a copy of the journal stored on the device (IndexedDB via Dexie). Trades are written to the device first and pushed through an outbox, so adding a trade works with no signal. Screenshots are compressed in the browser and uploaded when online. A Serwist service worker keeps the app shell available offline.
+- **Design:** the UI follows `TradeMetrics UI.pdf` (Geist and Geist Mono, ink and lime design system).
 
 ## Set up the journal
 
@@ -17,11 +22,41 @@ TradeMetrics is an installable, mobile-first personal trading journal. It has em
 | --- | --- |
 | npm run dev | Start the development server |
 | npm run lint | Type-check the project |
-| npm test | Run the calculation engine, import, period and filter tests |
+| npm test | Run the engine, import, period, filter and offline sync tests |
 | npm run build | Produce the optimized application |
 | npm start | Serve the production build and test the service worker |
 
-The database enforces user isolation. All journal reads and writes use the signed-in user’s session. Every number on screen comes from `src/core/calc.ts`; the UI no longer calls `dashboard_kpis`, which remains only as a cross-check ([phase2.sql](supabase/tests/phase2.sql)). The trades list's Result filter compares against the profile's win threshold in the query, using the same strict rule as `outcome()`. The service worker caches static assets and the public offline fallback. Settings → Export JSON downloads the profile, accounts, all lookup labels (including archived labels) and active trades.
+## How data flows
+
+- **Reads:** pages are client shells. They read the device database (`src/lib/offline`), and every number comes from `src/core/calc.ts`.
+- **Writes:** a trade is validated with Zod and written to the device together with an outbox entry, in one transaction. It shows immediately, then is pushed to `POST /api/sync` as an upsert on its id, so retries never duplicate. Failed pushes retry after 5 s, 30 s, then every 5 minutes.
+- **Pull:** `GET /api/sync?since=` returns rows changed since the stored cursor, deletions included. A trade with an unsynced local change is never overwritten.
+- **Screenshots:** uploaded through `POST /api/screenshots` to `<user>/<trade>/<slot>.webp` (`.jpg` where the browser cannot encode WebP). They are viewed through `GET /api/screenshots`, which redirects to a one-hour signed URL.
+- **Sessions:** the session stays in HTTP-only cookies, so the browser never holds Supabase tokens. That is why sync goes through these server routes, which use the signed-in user's session with RLS and never the service-role key.
+- **Sign-out:** clears the device copy, and warns first when changes have not synced.
+- **Service worker:** precaches the build assets and `/offline`. It keeps the last good HTML shell of each app page; the shells contain no journal data. It never caches `/api/`, and it never caches a redirect to `/login`.
+- **Cross-check:** `dashboard_kpis` remains in the database only as a cross-check ([phase2.sql](supabase/tests/phase2.sql)).
+
+## Phase 3 acceptance checks
+
+- `npm test` covers the outbox:
+  - backoff of 5 s, 30 s, then 5 minutes
+  - a lost response retried without a duplicate
+  - an edit made during a push being kept
+  - a rejected trade marked failed with its reason
+  - soft delete and undo
+  - a screenshot uploading after its trade
+  - a stopped session
+  - a full restore into an empty device
+  - pending rows surviving a pull
+  - another user's sign-in clearing the device
+- On a phone:
+  1. Open the app online once.
+  2. Turn on airplane mode.
+  3. Add a trade, then reopen the dashboard.
+  4. Turn airplane mode off. The pill changes from "Offline · 1 pending" to "Synced", and the trade appears once in Supabase.
+  5. Add a screenshot offline and confirm it uploads after reconnecting.
+  6. Clear site data and reload: everything comes back from the cloud.
 
 ## Phase 2 acceptance checks
 

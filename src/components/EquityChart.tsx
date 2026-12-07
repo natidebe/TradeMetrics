@@ -3,103 +3,105 @@ import { useState } from "react";
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import type { EquityPoint, Mode } from "@/core/types";
-import { signed } from "@/lib/format";
+import { signed, shortDate } from "@/lib/format";
 
 type Series = { points: EquityPoint[]; maxDrawdown: number };
-
+const day = (date: string) => shortDate(date).slice(4);
 const tooltip = {
   contentStyle: {
     background: "var(--card)",
     border: "1px solid var(--line)",
     borderRadius: 8,
     color: "var(--text)",
+    fontFamily: "var(--mono)",
+    fontSize: 12,
   },
   labelFormatter: (n: unknown) => "Trade " + String(n),
   formatter: (v: unknown) => signed(Number(v)),
 };
 
-/** Equity and drawdown by trade, additive by default, with a data table. */
+/** Equity and drawdown by trade, additive by default, with a text summary and table. */
 export function EquityChart({ additive, compounded }: Record<Mode, Series>) {
   const [mode, setMode] = useState<Mode>("additive");
   const { points, maxDrawdown } = mode === "additive" ? additive : compounded;
-  if (!points.length)
-    return <p>No trades in this period. Add a trade to start your equity curve.</p>;
+  if (!points.length) return <p className="muted">No trades in this period. Add a trade to start your equity curve.</p>;
+  const first = points[0];
   const last = points[points.length - 1];
+  const deepest = points.find((p) => p.drawdown === maxDrawdown);
   const data = points.map((p) => ({ ...p, dd: -p.drawdown }));
   return (
     <>
-      <div className="segmented" role="group" aria-label="Return calculation">
-        {(["additive", "compounded"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={mode === m}
-            onClick={() => setMode(m)}
-          >
-            {m === "additive" ? "Additive" : "Compounded"}
-          </button>
-        ))}
+      <div className="cardHead">
+        <h2>Equity &amp; drawdown</h2>
+        <div className="segmented" role="group" aria-label="Return calculation">
+          {(["additive", "compounded"] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {m === "additive" ? "Additive" : "Compounded"}
+            </button>
+          ))}
+        </div>
       </div>
-      <p className="summary">
-        After {points.length} {points.length === 1 ? "trade" : "trades"} the{" "}
-        {mode} return is <b>{signed(last.cum)}</b>, the peak was{" "}
-        <b>{signed(last.peak)}</b> and the largest drawdown was{" "}
-        <b>{signed(-maxDrawdown)}</b>.
-      </p>
       <div className="chart" aria-hidden="true">
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+        <ResponsiveContainer width="100%" height={200}>
+          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
             <CartesianGrid className="grid" vertical={false} />
-            <XAxis dataKey="n" tickLine={false} />
-            <YAxis tickFormatter={(v: number) => v + "%"} tickLine={false} />
-            <Tooltip {...tooltip} />
-            <Line
-              className="equityLine"
-              type="monotone"
-              dataKey="cum"
-              name="Return"
-              dot={false}
-              strokeWidth={2}
-              isAnimationActive={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-        <ResponsiveContainer width="100%" height={110}>
-          <AreaChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
-            <CartesianGrid className="grid" vertical={false} />
-            <XAxis dataKey="n" tickLine={false} />
-            <YAxis tickFormatter={(v: number) => v + "%"} tickLine={false} />
+            <XAxis dataKey="n" hide />
+            <YAxis tickFormatter={(v: number) => v + "%"} tickLine={false} axisLine={false} />
             <Tooltip {...tooltip} />
             <Area
-              className="drawdownArea"
-              type="monotone"
-              dataKey="dd"
-              name="Drawdown"
+              className="equityLine"
+              type="linear"
+              dataKey="cum"
+              name="Return"
+              baseValue="dataMin"
               isAnimationActive={false}
+              activeDot={{ r: 4 }}
+              dot={(props: { cx?: number; cy?: number; index?: number }) =>
+                props.index === data.length - 1 ? (
+                  <circle key="last" className="lastDot" cx={props.cx} cy={props.cy} r={4} />
+                ) : (
+                  <g key={props.index} />
+                )
+              }
             />
           </AreaChart>
         </ResponsiveContainer>
+        <ResponsiveContainer width="100%" height={70}>
+          <BarChart data={data} margin={{ top: 0, right: 8, bottom: 0, left: -18 }}>
+            <XAxis dataKey="n" hide />
+            <YAxis tickFormatter={() => "DD"} ticks={[0]} tickLine={false} axisLine={false} />
+            <Tooltip {...tooltip} />
+            <Bar dataKey="dd" name="Drawdown" className="ddBar" isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
       </div>
       <details>
-        <summary>Show equity as a table</summary>
+        <summary className="summary">
+          Equity {last.cum >= first.cum ? "rose" : "fell"} from {signed(first.cum)} ({day(first.date)}) to{" "}
+          {signed(last.cum)} ({day(last.date)}).{" "}
+          {deepest && maxDrawdown > 0
+            ? `Deepest drawdown ${signed(-maxDrawdown)} on ${day(deepest.date)}. `
+            : "No drawdown. "}
+          <span className="inlineLink">View as table</span>
+        </summary>
         <div className="scroll">
-          <table>
+          <table className="data">
             <thead>
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Date</th>
                 <th scope="col">Symbol</th>
                 <th scope="col">Result</th>
-                <th scope="col">Return</th>
+                <th scope="col">{mode === "additive" ? "Equity" : "Compounded"}</th>
                 <th scope="col">Drawdown</th>
               </tr>
             </thead>
@@ -107,7 +109,7 @@ export function EquityChart({ additive, compounded }: Record<Mode, Series>) {
               {points.map((p) => (
                 <tr key={p.n}>
                   <td>{p.n}</td>
-                  <td>{p.date}</td>
+                  <td>{shortDate(p.date)}</td>
                   <td>{p.symbol}</td>
                   <td>{signed(p.pct)}</td>
                   <td>{signed(p.cum)}</td>

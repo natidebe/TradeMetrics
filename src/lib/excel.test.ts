@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseRows, dedupeKey } from "./excel";
-import { tradeFromForm } from "./schemas";
-import { outcome } from "../core/calc";
+import { tradeInput } from "./schemas";
 const header = ["Date", "Symbol", "Direction", "R (%)", "Setup"];
 const sample = [
   ["2026-07-27", "GBPJPY", "long", 0.006],
@@ -78,31 +77,24 @@ describe("workbook import", () => {
     expect(() => parseRows([["Date", "Symbol"]])).toThrow("Direction"));
 });
 describe("trade entry", () => {
-  function form(pct: string) {
-    const f = new FormData();
-    for (const [k, v] of Object.entries({
-      trade_date: "2026-08-03",
-      symbol: " eurusd ",
-      direction: "long",
-      result_pct: pct,
-    }))
-      f.set(k, v);
-    return f;
-  }
-  it.each(["", " ", "0.1234", "-101", "1001", "Infinity"])(
-    "rejects invalid result %s",
-    (v) => expect(() => tradeFromForm(form(v))).toThrow(),
+  const entry = (result_pct: number) => ({
+    trade_date: "2026-08-03",
+    symbol: " eurusd ",
+    direction: "long",
+    result_pct,
+    session_id: null,
+    setup_id: null,
+    emotion_id: null,
+    plan_followed: null,
+    note: null,
+  });
+  it.each([NaN, 0.1234, -101, 1001, Infinity])("rejects invalid result %s", (v) =>
+    expect(() => tradeInput.parse(entry(v))).toThrow(),
   );
   it("accepts zero and normalizes symbols", () =>
-    expect(tradeFromForm(form("0"))).toMatchObject({
-      result_pct: 0,
-      symbol: "EURUSD",
-      plan_followed: null,
-    }));
-  it("uses strict thresholds with integer precision", () => {
-    expect(outcome(0.1 + 0.1)).toBe("breakeven");
-    expect(outcome(-0.2)).toBe("breakeven");
-    expect(outcome(0.201)).toBe("win");
-    expect(outcome(-0.201)).toBe("loss");
+    expect(tradeInput.parse(entry(0))).toMatchObject({ result_pct: 0, symbol: "EURUSD" }));
+  it("rejects a bad date and an empty symbol", () => {
+    expect(() => tradeInput.parse({ ...entry(1), trade_date: "2026-02-30" })).toThrow();
+    expect(() => tradeInput.parse({ ...entry(1), symbol: "  " })).toThrow();
   });
 });

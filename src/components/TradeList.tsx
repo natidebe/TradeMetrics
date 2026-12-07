@@ -1,25 +1,66 @@
 import Link from "next/link";
-import type { Fact } from "@/lib/data";
-import { signed, tone } from "@/lib/format";
-export function TradeList({ rows }: { rows: Fact[] }) {
+import { outcome } from "@/core/calc";
+import type { Trade } from "@/core/types";
+import type { SyncState } from "@/lib/offline/db";
+import { shortDate, signed, tone } from "@/lib/format";
+import { Icon } from "./Icons";
+
+const OUTCOME = { win: "Win", loss: "Loss", breakeven: "BE" };
+
+export function TradeRow({
+  t,
+  threshold,
+  sync,
+  showDate = true,
+}: {
+  t: Trade;
+  threshold: number;
+  sync?: SyncState;
+  showDate?: boolean;
+}) {
+  const result = outcome(t.pct, threshold);
+  const meta = [
+    showDate ? shortDate(t.date) : null,
+    t.session,
+    t.setup,
+    showDate ? null : t.emotion,
+    showDate || t.plan === null ? null : t.plan ? "Plan ✓" : "Plan ✗",
+  ].filter(Boolean);
   return (
-    <ul className="tradeList">
-      {rows.map((t) => (
+    <Link className="tradeRow" href={"/trades/" + t.id}>
+      <span className={"dirIcon " + t.direction}>
+        <Icon name={t.direction === "long" ? "up" : "down"} />
+      </span>
+      <span className="main">
+        <span className="sym">{t.symbol}</span>
+        <span className={"dir " + t.direction}>{t.direction === "long" ? "Long" : "Short"}</span>
+        <span className="meta">{meta.join(" · ") || "No labels"}</span>
+      </span>
+      <span className="res">
+        <span className={tone(t.pct)}>{signed(t.pct)}</span>
+        <span className={"badge " + result}>{OUTCOME[result]}</span>
+        {sync && sync !== "synced" && (
+          <span className={"syncMark " + sync}>{sync === "failed" ? "Not saved" : "Pending"}</span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+export function TradeList({
+  trades,
+  threshold,
+  sync,
+}: {
+  trades: Trade[];
+  threshold: number;
+  sync?: Map<string, SyncState>;
+}) {
+  return (
+    <ul className="tradeRows">
+      {trades.map((t) => (
         <li key={t.id}>
-          <Link href={"/trades/" + t.id}>
-            <span>
-              <strong>{t.symbol}</strong>{" "}
-              <span className="direction">{t.direction}</span>
-              <small>
-                {[t.trade_date, t.session_name, t.setup_name, t.emotion_name]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
-            </span>
-            <b className={tone(t.result_pct)}>
-              {signed(t.result_pct)}
-            </b>
-          </Link>
+          <TradeRow t={t} threshold={threshold} sync={sync?.get(t.id)} />
         </li>
       ))}
     </ul>

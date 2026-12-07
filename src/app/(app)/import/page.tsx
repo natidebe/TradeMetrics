@@ -5,12 +5,16 @@ import { type ImportRow, type Reply, message } from "@/lib/schemas";
 import { importTrades } from "@/app/actions";
 import { Feedback } from "@/components/Forms";
 import { signed } from "@/lib/format";
+import { syncNow } from "@/lib/offline/sync";
+import { useOnline } from "@/lib/offline/hooks";
+import { PageHeader } from "@/components/PageHeader";
 export default function ImportPage() {
   const [rows, setRows] = useState<ImportRow[]>([]),
     [errors, setErrors] = useState<string[]>([]),
     [repeats, setRepeats] = useState<string[]>([]);
   const [state, setState] = useState<Reply>({}),
     [busy, start] = useTransition();
+  const online = useOnline();
   function load(file?: File) {
     setRows([]);
     setErrors([]);
@@ -35,11 +39,9 @@ export default function ImportPage() {
   }
   return (
     <>
-      <header>
-        <h1>Import workbook</h1>
-      </header>
-      <section className="panel">
-        <label>
+      <PageHeader title="Import workbook" />
+      <section className="card stack">
+        <label className="field">
           Excel workbook
           <input
             type="file"
@@ -48,7 +50,7 @@ export default function ImportPage() {
             onChange={(e) => load(e.target.files?.[0])}
           />
         </label>
-        <p>
+        <p className="muted">
           Select the workbook containing your Trade Log sheet. Review the rows
           below before importing.
         </p>
@@ -78,7 +80,7 @@ export default function ImportPage() {
           <>
             <h2>Preview · {rows.length} trades</h2>
             <div className="scroll">
-              <table>
+              <table className="data">
                 <thead>
                   <tr>
                     {[
@@ -116,11 +118,13 @@ export default function ImportPage() {
               </table>
             </div>
             <button
-              disabled={busy}
+              disabled={busy || !online}
               onClick={() =>
                 start(async () => {
                   try {
-                    setState(await importTrades(rows));
+                    const reply = await importTrades(rows);
+                    setState(reply);
+                    if (!reply.error) await syncNow();
                   } catch (e) {
                     setState({ error: message(e) });
                   }
@@ -131,6 +135,7 @@ export default function ImportPage() {
             </button>
           </>
         )}
+        {!online && <p className="warnBox">Importing needs a connection.</p>}
         {busy && <p role="status">Processing workbook…</p>}
         <Feedback state={state} />
       </section>

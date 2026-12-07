@@ -4,9 +4,12 @@ import type { BreakdownRow } from "@/core/types";
 import { NONE, tradesHref, type Filters } from "@/lib/schemas";
 import { percent, ratio, signed, tone } from "@/lib/format";
 
-type FilterKey = "session" | "setup" | "emotion" | "symbol" | "direction" | "weekday" | "plan";
+export type FilterKey = "session" | "setup" | "emotion" | "symbol" | "direction" | "weekday" | "plan";
+type Range = Pick<Filters, "from" | "to">;
+const href = (r: BreakdownRow, filter: FilterKey, range: Range) =>
+  tradesHref({ ...range, [filter]: r.key ?? NONE });
 
-/** Breakdown rows with drill-down links to the filtered trades list. */
+/** Compact table used on the dashboard (session, trades, win %, net). */
 export function BreakdownTable({
   rows,
   filter,
@@ -16,51 +19,81 @@ export function BreakdownTable({
   rows: BreakdownRow[];
   filter: FilterKey;
   caption: string;
-  range: Pick<Filters, "from" | "to">;
+  range: Range;
 }) {
-  if (!rows.length)
-    return (
-      <p>
-        No trades in this period. <Link href="/trades/new">Add a trade</Link> or pick
-        another period.
-      </p>
-    );
+  if (!rows.length) return <p className="muted">No trades in this period.</p>;
   return (
     <div className="scroll">
-      <table className="breakdown">
-        <caption className="srOnly">{caption}</caption>
+      <table className="data">
+        <caption className="srOnly">{caption} breakdown</caption>
         <thead>
           <tr>
             <th scope="col">{caption}</th>
             <th scope="col">Trades</th>
             <th scope="col">Win %</th>
             <th scope="col">Net</th>
-            <th scope="col">Average</th>
-            <th scope="col">Profit factor</th>
-            <th scope="col">Best</th>
-            <th scope="col">Worst</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
-              <th scope="row">
-                <Link href={tradesHref({ ...range, [filter]: r.key ?? NONE })}>
-                  {r.label}
-                </Link>
-                {r.trades < SMALL_SAMPLE && <span className="badge">small sample</span>}
+              <th scope="row" style={{ fontWeight: 400 }}>
+                <Link href={href(r, filter, range)}>{r.label}</Link>
+                {r.trades < SMALL_SAMPLE && <span className="srOnly"> (small sample)</span>}
               </th>
               <td>{r.trades}</td>
               <td>{percent(r.winRate)}</td>
               <td className={tone(r.net)}>{signed(r.net)}</td>
-              <td className={tone(r.avg)}>{signed(r.avg)}</td>
-              <td>{ratio(r.profitFactor)}</td>
-              <td className={tone(r.best)}>{signed(r.best)}</td>
-              <td className={tone(r.worst)}>{signed(r.worst)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** One card per row with every column (Analytics). */
+export function BreakdownCards({
+  rows,
+  filter,
+  range,
+}: {
+  rows: BreakdownRow[];
+  filter: FilterKey;
+  range: Range;
+}) {
+  const scale = Math.max(...rows.map((r) => Math.abs(r.net)), 0) || 1;
+  return (
+    <div className="stack statsList">
+      {rows.map((r) => (
+        <Link key={r.label} className="card statCard" href={href(r, filter, range)}>
+          <div className="top">
+            <h3>{r.label}</h3>
+            {r.trades < SMALL_SAMPLE && <span className="badge warn">Small sample</span>}
+            <span className={"net " + tone(r.net)}>{signed(r.net)}</span>
+          </div>
+          <div className="track" aria-hidden="true">
+            <span className={r.net < 0 ? "neg" : undefined} style={{ width: (Math.abs(r.net) / scale) * 100 + "%" }} />
+          </div>
+          <dl className="statGrid">
+            {(
+              [
+                ["Trades", String(r.trades), null],
+                ["Win %", percent(r.winRate), null],
+                ["Average", signed(r.avg), r.avg],
+                ["Profit factor", ratio(r.profitFactor), null],
+                ["Best", signed(r.best), r.best],
+                ["Worst", signed(r.worst), r.worst],
+              ] as const
+            ).map(([k, v, sign]) => (
+              <div key={k}>
+                <dt className="label">{k}</dt>
+                <dd className={sign === null ? undefined : tone(sign)}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Link>
+      ))}
     </div>
   );
 }

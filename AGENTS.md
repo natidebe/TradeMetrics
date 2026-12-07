@@ -716,3 +716,16 @@ The importer uses the confirmed Section 2 duplicate key (date, symbol, direction
 
 All metrics come from `src/core/calc.ts` (types in `src/core/types.ts`, fixture in `src/core/fixtures.ts`). Pages load trades with `engineTrades()` from `src/lib/data.ts` and pass them to the engine; the UI no longer calls `dashboard_kpis`. `supabase/tests/phase2.sql` cross-checks that function against the same fixture values. The compounded final return for the fixture is 1.48341%: the definition in Section 4 gives this value, so the test pins it instead of the "between 1.49 and 1.52" range. Breakdown rows carry a `key` (raw filter value) besides the display `label`. Filters for the trades list are parsed with `parseFilters` in `src/lib/schemas.ts`; `(none)` in a filter URL means the label is not set.
 
+## Phase 3 implementation notes
+
+- **Device data:** screens are client components that read the device database through `useJournal()` in `src/lib/offline/hooks.ts`. Pages under `src/app/(app)` are thin shells.
+- **Local writes:** `src/lib/offline/repo.ts`.
+- **Sync engine:** `src/lib/offline/sync.ts`, with an injectable transport so it can be tested.
+- **Server routes:** `src/app/api/sync` and `src/app/api/screenshots`. Sync goes through them, not the browser Supabase client, because auth cookies are HTTP-only (Section 5).
+- **Trades list filters** run on the device with `filterTrades` (`src/lib/filters.ts`), which uses the engine's `outcome()` and `weekday()`.
+- **Service worker:** `src/app/sw.ts`, built to `public/sw.js`, which is not committed.
+- **Edit page offline:** it reads the trade id from the address bar, so one cached shell opens offline for any trade.
+- **Visual design:** follows `TradeMetrics UI.pdf`. Tokens are in `src/app/globals.css`.
+- **Settings:** now also renames and restores labels and edits the win/loss threshold.
+- **Label reordering** is not built yet.
+

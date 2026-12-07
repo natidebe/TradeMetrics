@@ -53,8 +53,3 @@ export function parsePeriod(raw: string | undefined, months: string[]): Period {
     next: shiftMonth(value, 1),
   };
 }
-
-/** Years that hold trades, newest first, for the period selector. */
-export function yearsOf(months: string[]) {
-  return [...new Set(months.map((m) => m.slice(0, 4)))].sort().reverse();
-}

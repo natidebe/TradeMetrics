@@ -1,40 +1,47 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "./Icons";
+import { SyncPill } from "./SyncPill";
+
+const LINKS: [string, string, IconName][] = [
+  ["/", "Dashboard", "dashboard"],
+  ["/trades", "Trades", "trades"],
+  ["/analytics", "Analytics", "analytics"],
+  ["/settings", "Settings", "settings"],
+];
+
 export default function Nav() {
   const path = usePathname();
+  const onForm = path === "/trades/new" || /^\/trades\/[0-9a-f-]{36}$/.test(path);
   return (
     <>
-      <nav aria-label="Main navigation">
-        <Link className="brand" href="/">
-          TradeMetrics
+      <nav className="nav" aria-label="Main navigation">
+        <Link className="brandRow" href="/">
+          <span className="logo" aria-hidden="true">
+            TM
+          </span>
+          <span className="brandName">TradeMetrics</span>
         </Link>
-        <div className="navlinks">
-          {(
-            [
-              ["/", "Dashboard"],
-              ["/trades", "Trades"],
-              ["/analytics", "Analytics"],
-              ["/settings", "Settings"],
-            ] as const
-          ).map(([href, name]) => (
+        <div className="navLinks">
+          {LINKS.map(([href, name, icon]) => (
             <Link
               key={href}
-              aria-current={
-                (href === "/" ? path === "/" : path.startsWith(href))
-                  ? "page"
-                  : undefined
-              }
               href={href}
+              aria-current={(href === "/" ? path === "/" : path.startsWith(href)) ? "page" : undefined}
             >
-              {name}
+              <Icon name={icon} />
+              <span>{name}</span>
             </Link>
           ))}
         </div>
+        <div className="railFoot">
+          <SyncPill />
+        </div>
       </nav>
-      {path !== "/trades/new" && (
+      {!onForm && (
         <Link className="fab" href="/trades/new">
-          ＋ Add trade
+          <Icon name="plus" /> Add trade
         </Link>
       )}
     </>

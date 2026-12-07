@@ -1,4 +1,14 @@
 import type { NextConfig } from "next";
+import { randomUUID } from "node:crypto";
+import withSerwistInit from "@serwist/next";
+
+const withSerwist = withSerwistInit({
+  swSrc: "src/app/sw.ts",
+  swDest: "public/sw.js",
+  disable: process.env.NODE_ENV === "development",
+  // The offline fallback is a public page; precache it with this build.
+  additionalPrecacheEntries: [{ url: "/offline", revision: randomUUID() }],
+});
 const config: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   async headers() {
@@ -14,4 +24,4 @@ const config: NextConfig = {
     ];
   },
 };
-export default config;
+export default withSerwist(config);

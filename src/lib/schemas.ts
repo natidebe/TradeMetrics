@@ -50,20 +50,6 @@ export const loginSchema = z.object({
   email: z.email(),
   password: z.string().min(1),
 });
-export function tradeFromForm(data: FormData) {
-  const value = (key: string) => data.get(key) || null;
-  const raw = value("result_pct");
-  const plan = value("plan_followed");
-  return tradeInput.parse({
-    ...Object.fromEntries(data),
-    result_pct: typeof raw === "string" && raw.trim() ? Number(raw) : NaN,
-    session_id: value("session_id"),
-    setup_id: value("setup_id"),
-    emotion_id: value("emotion_id"),
-    plan_followed: plan === "yes" ? true : plan === "no" ? false : plan,
-    note: value("note"),
-  });
-}
 export type Reply = { error?: string; message?: string; deleted?: boolean };
 export function message(error: unknown) {
   if (error instanceof z.ZodError)
@@ -109,3 +95,38 @@ export function tradesHref(filters: Partial<Filters>) {
   const query = params.toString();
   return "/trades" + (query ? "?" + query : "");
 }
+// ---- Sync (Phase 3): shapes exchanged between the device and /api/sync ----
+const timestamp = z.string().min(10).max(40);
+/** A trade as the device pushes it. Screenshot paths are set only by the upload route. */
+export const pushRow = tradeInput.extend({
+  id,
+  trade_time: z.string().max(15).nullable(),
+  created_at: timestamp,
+  deleted_at: timestamp.nullable(),
+});
+export type PushRow = z.infer<typeof pushRow>;
+export const serverTrade = pushRow.extend({
+  symbol: z.string(),
+  before_path: z.string().nullable(),
+  after_path: z.string().nullable(),
+  updated_at: timestamp,
+});
+export const pullResult = z.object({
+  user: z.object({ id, email: z.string().nullable() }),
+  threshold: z.number(),
+  lookups: z.array(
+    z.object({
+      id,
+      kind: kind,
+      name: z.string(),
+      sort_order: z.number(),
+      archived_at: z.string().nullable(),
+    }),
+  ),
+  trades: z.array(serverTrade),
+  cursor: z.string().nullable(),
+});
+export type PullResult = z.infer<typeof pullResult>;
+export const slot = z.enum(["before", "after"]);
+export const IMAGE_TYPES = ["image/webp", "image/jpeg", "image/png"] as const;
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;

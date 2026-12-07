@@ -1,5 +1,7 @@
 # TradeMetrics UI Design
 
+> **Superseded:** the UI is built from `TradeMetrics UI.pdf` (December 2026). This brief is kept for future changes; update the PDF or this file before redesigning a screen.
+
 This file is the single source for how TradeMetrics looks and behaves on screen. Fill in every **Your design** block (replace the `…` lines, delete hints you don't need, attach sketches or Figma links). Once it is filled in, the UI is built to match it.
 
 - **Fixed** = required by `AGENTS.md`; the design must keep it.
