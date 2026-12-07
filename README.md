@@ -29,3 +29,9 @@ The database enforces user isolation. All journal reads and writes use the signe
 - Open /trades while signed out and verify the redirect to /login. Sign in, close the browser, reopen it, and visit /trades again. Add, edit, delete and undo a trade.
 - In an empty journal import the original workbook twice. Expect eleven trades and +1.50% after the first import and zero new trades after the second.
 - Open the production site on a phone, install it, and check the Add trade shortcut. After the first online visit, disconnect and navigate to see the offline fallback.
+
+### Local verification
+
+Type checking, all 12 Vitest cases and the production build passed. An isolated PostgreSQL runtime with Supabase role, Auth and Storage stubs applied both migrations twice and passed the import and two-user SQL check. Production Chromium checks covered signed-out redirects, security headers, manifest and icon dimensions, 360 px light and dark login, installability and offline navigation after stopping the server.
+
+Hosted sign-in and session persistence, the original workbook file, physical phone installation and timed trade entry still need a configured project and device. The local tests used the documented workbook values. The importer is the only additional database function used by the Phase 1 UI beyond the dashboard and keepalive functions.

@@ -3,15 +3,20 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(cacheName)
-      .then((cache) =>
-        cache.addAll([
+      .then(async (cache) => {
+        await cache.addAll([
           "/offline",
+          "/manifest.webmanifest",
           "/icons/192.png",
           "/icons/512.png",
           "/icons/maskable-512.png",
           "/icons/apple-touch-icon.png",
-        ]),
-      )
+        ]);
+        const fallback = await cache.match("/offline", { ignoreVary: true });
+        const html = await fallback.text();
+        const assets = Array.from(html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g), match => match[1]);
+        await cache.addAll([...new Set(assets)]);
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -38,10 +43,11 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req).catch(
-        async () => (await caches.match("/offline")) || Response.error(),
+        async () => (await caches.match("/offline", { ignoreVary: true })) || Response.error(),
       ),
     );
   } else if (
+    url.pathname === "/manifest.webmanifest" ||
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/")
   ) {

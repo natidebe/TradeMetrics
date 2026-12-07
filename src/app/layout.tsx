@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "TradeMetrics",
   description: "Personal trading journal",
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: "/icons/192.png", apple: "/icons/apple-touch-icon.png" },
 };
 export const viewport: Viewport = {
   themeColor: "#059669",
