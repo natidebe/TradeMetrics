@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { breakdown } from "@/core/calc";
 import { changeLookup, saveThreshold, signOut } from "@/app/actions";
 import { clearLocal, db, type LocalLookup, type LookupKind } from "@/lib/offline/db";
@@ -8,6 +8,7 @@ import { syncNow } from "@/lib/offline/sync";
 import { useJournal, useOnline, useOutbox } from "@/lib/offline/hooks";
 import { message, type Reply } from "@/lib/schemas";
 import { signed } from "@/lib/format";
+import { applyTheme, readTheme, THEMES, type Theme } from "@/lib/theme";
 import { PageHeader, FirstSync } from "../PageHeader";
 import { Icon } from "../Icons";
 import { SHELL_CACHE } from "../Worker";
@@ -206,6 +207,41 @@ function Threshold({ value }: { value: number }) {
   );
 }
 
+function Appearance() {
+  const [theme, setTheme] = useState<Theme>("light");
+  useEffect(() => setTheme(readTheme()), []);
+  useEffect(() => {
+    if (theme !== "system") return;
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => applyTheme("system");
+    media.addEventListener("change", follow);
+    return () => media.removeEventListener("change", follow);
+  }, [theme]);
+  return (
+    <section className="card">
+      <h2 style={{ marginBottom: 12 }}>Appearance</h2>
+      <div className="segmented" role="group" aria-label="Theme">
+        {THEMES.map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={theme === t}
+            onClick={() => {
+              setTheme(t);
+              applyTheme(t);
+            }}
+          >
+            {t === "light" ? "Light" : t === "dark" ? "Dark" : "System"}
+          </button>
+        ))}
+      </div>
+      <p className="muted" style={{ marginTop: 8 }}>
+        Light is the default. System follows this device&apos;s light or dark setting.
+      </p>
+    </section>
+  );
+}
+
 function Account({ email }: { email: string | null }) {
   const outbox = useOutbox();
   const [armed, arm] = useState(false);
@@ -281,6 +317,7 @@ export function SettingsView() {
         {!online && <p className="warnBox">You are offline. Label and threshold changes need a connection.</p>}
         <Labels lookups={journal.lookups} counts={counts} />
         <Threshold value={journal.threshold} />
+        <Appearance />
         <section className="card">
           <h2 style={{ marginBottom: 4 }}>Journal data</h2>
           <Link className="menuRow" href="/import">

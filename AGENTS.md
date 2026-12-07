@@ -727,5 +727,6 @@ All metrics come from `src/core/calc.ts` (types in `src/core/types.ts`, fixture 
 - **Edit page offline:** it reads the trade id from the address bar, so one cached shell opens offline for any trade.
 - **Visual design:** follows `TradeMetrics UI.pdf`. Tokens are in `src/app/globals.css`.
 - **Settings:** now also renames and restores labels and edits the win/loss threshold.
+- **Theme:** light is the default (the user's choice, replacing Section 2's follow-the-system rule). Settings, Appearance offers Light, Dark or System; it is stored in `localStorage` and applied before first paint by `themeScript` in `src/lib/theme.ts`.
 - **Label reordering** is not built yet.
 

@@ -2,7 +2,7 @@
 
 /* ---- Tokens (TradeMetrics UI.pdf, 1.1) ---- */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f3f2ed;
   --card: #ffffff;
   --panel: #efebe3;
@@ -28,28 +28,28 @@
   --mono: var(--font-geist-mono), ui-monospace, monospace;
   --rail: 0px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a0e0d;
-    --card: #111816;
-    --panel: #172120;
-    --selected: #e4ece8;
-    --on-selected: #0a0e0d;
-    --text: #e4ece8;
-    --muted: #8b9e96;
-    --line: #23302c;
-    --gain: #34d399;
-    --loss: #f87171;
-    --flat: #8b9e96;
-    --warn: #fbbf24;
-    --long: #7db8ff;
-    --short: #fdba74;
-    --gain-tint: #12291f;
-    --loss-tint: #2e1716;
-    --long-tint: #142236;
-    --short-tint: #2e1f13;
-    --warn-tint: #2a2210;
-  }
+/* Dark theme: chosen in Settings (Dark, or System on a dark device). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0e0d;
+  --card: #111816;
+  --panel: #172120;
+  --selected: #e4ece8;
+  --on-selected: #0a0e0d;
+  --text: #e4ece8;
+  --muted: #8b9e96;
+  --line: #23302c;
+  --gain: #34d399;
+  --loss: #f87171;
+  --flat: #8b9e96;
+  --warn: #fbbf24;
+  --long: #7db8ff;
+  --short: #fdba74;
+  --gain-tint: #12291f;
+  --loss-tint: #2e1716;
+  --long-tint: #142236;
+  --short-tint: #2e1f13;
+  --warn-tint: #2a2210;
 }
 
 /* ---- Base ---- */
