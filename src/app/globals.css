@@ -1,0 +1,380 @@
+@import "tailwindcss";
+.netLoss {
+  color: #ffb3b5;
+}
+.netGain {
+  color: #a7f3d0;
+}
+.netFlat {
+  color: #d6e1dc;
+}
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f2;
+  --card: #fff;
+  --text: #182e29;
+  --muted: #52675e;
+  --line: #ccd8cf;
+  --accent: #006647;
+  --loss: #ac303a;
+  --tint: #e3f3e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10201c;
+    --card: #192c26;
+    --text: #edf6ef;
+    --muted: #afc4b9;
+    --line: #40574c;
+    --accent: #88dfae;
+    --loss: #ffa2a6;
+    --tint: #234536;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    1rem/1.5 "Inter",
+    system-ui,
+    sans-serif;
+}
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+button,
+a {
+  min-height: 44px;
+}
+a {
+  display: inline-flex;
+  align-items: center;
+}
+button {
+  cursor: pointer;
+  border-radius: 0.55rem;
+  background: var(--accent);
+  color: var(--card);
+  font-weight: 650;
+  padding: 0.6rem 1rem;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.quiet {
+  background: var(--tint);
+  color: var(--accent);
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+h1,
+h2,
+strong,
+b,
+dd {
+  letter-spacing: -0.03em;
+}
+h1 {
+  font-size: clamp(2.2rem, 6vw, 3.7rem);
+  font-weight: 650;
+  line-height: 1.05;
+  margin: 0.3rem 0 1.5rem;
+}
+h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+  margin: 0 0 0.75rem;
+}
+p {
+  margin: 0.6rem 0;
+}
+.workspace,
+.login {
+  max-width: 1100px;
+  margin: auto;
+  padding: 2rem 1rem calc(9rem + env(safe-area-inset-bottom));
+}
+.login {
+  max-width: 480px;
+  padding-top: 12vh;
+}
+.login .brand {
+  margin-bottom: 2rem;
+}
+.brand {
+  font-size: 1.35rem;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  color: var(--text);
+  text-decoration: none;
+}
+nav {
+  position: fixed;
+  z-index: 5;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding: 0.35rem 1rem calc(0.35rem + env(safe-area-inset-bottom));
+}
+nav > .brand {
+  display: none;
+}
+.navlinks {
+  display: flex;
+  gap: 0.3rem;
+  justify-content: space-around;
+}
+.navlinks a {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0.5rem 0.8rem;
+  font-weight: 550;
+}
+.navlinks [aria-current] {
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 0.5rem;
+}
+.fab {
+  position: fixed;
+  z-index: 4;
+  right: 1rem;
+  bottom: calc(4.4rem + env(safe-area-inset-bottom));
+  background: var(--accent);
+  color: var(--card);
+  border-radius: 2rem;
+  padding: 0.65rem 1.1rem;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 3px 15px #0002;
+}
+.eyebrow,
+dt,
+small,
+.muted {
+  color: var(--muted);
+}
+.eyebrow {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.hero {
+  background: #143e33;
+  color: #e1f9eb;
+  border-radius: 1rem;
+  padding: 1.65rem 2rem;
+  margin-bottom: 1rem;
+  border-left: 6px solid #50c896;
+}
+.hero strong {
+  display: block;
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+}
+.tiles div,
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: 1rem;
+}
+.tiles dt {
+  font-size: 0.8rem;
+}
+.tiles dd {
+  font-weight: 650;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  margin: 0.4rem 0 0;
+}
+.panel {
+  margin-bottom: 1rem;
+}
+.sectionTitle,
+.tradeList a,
+.labels li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.tradeList li,
+.labels li {
+  border-top: 1px solid var(--line);
+  padding: 0.55rem 0;
+}
+.tradeList a {
+  color: var(--text);
+  text-decoration: none;
+}
+.tradeList strong,
+.tradeList b {
+  font-weight: 700;
+}
+.tradeList small {
+  display: block;
+}
+.direction,
+.capitalize {
+  text-transform: capitalize;
+}
+.direction {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.gain,
+.feedback {
+  color: var(--accent);
+}
+.danger {
+  color: var(--loss);
+}
+label,
+legend {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+label {
+  display: block;
+  margin: 0.65rem 0;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  display: block;
+  margin-top: 0.25rem;
+}
+fieldset {
+  min-width: 0;
+}
+fieldset fieldset {
+  margin: 0.65rem 0;
+}
+.toggle,
+.actions,
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.actions {
+  margin: 0.65rem 0;
+}
+.toggle label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.toggle label:has(:checked) {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.toggle input {
+  width: 1rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 0 0.8rem;
+}
+.filter {
+  align-items: end;
+}
+.filter label {
+  margin: 0;
+  flex: 1;
+}
+.filter {
+  padding-bottom: 1rem;
+}
+.feedback,
+.danger {
+  overflow-wrap: anywhere;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td,
+th {
+  text-align: left;
+  padding: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 768px) {
+  nav {
+    inset: 0 auto 0 0;
+    width: 190px;
+    padding: 2rem 1rem;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+  nav > .brand {
+    display: flex;
+    margin-bottom: 2rem;
+  }
+  .navlinks {
+    flex-direction: column;
+  }
+  .workspace {
+    margin-left: 190px;
+    padding: 3rem clamp(1.5rem, 4vw, 4rem) 6rem;
+  }
+  .fab {
+    bottom: 2rem;
+    right: 2rem;
+  }
+  .panel {
+    padding: 1.5rem;
+  }
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
