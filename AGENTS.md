@@ -70,6 +70,8 @@ vercel.json                           {"crons":[{"path":"/api/keepalive","schedu
 
 - Mobile first. Bottom tab bar on phones (Dashboard, Trades, Analytics, Settings), side rail from tablet width, a floating Add button on every screen. Tap targets at least 44 px. Respect safe-area insets.
 - Light and dark themes follow the system setting. Text contrast meets WCAG AA. Every input has a visible label. Charts have a text summary or table alternative.
+
+
 - Percentages show a sign and two decimals (`+0.60%`, `-1.10%`). Positive green, negative red, zero grey, never color alone (the sign is always shown).
 - No `alert`, `confirm` or `prompt` dialogs. Destructive actions use an inline two-step button.
 - Every list and chart has an empty state that says what to do next. Every async action shows pending, success and error states.
@@ -709,3 +711,8 @@ This is the working breakdown of what to build, module by module. Section 6 deci
 ## Phase 1 implementation notes
 
 The importer uses the confirmed Section 2 duplicate key (date, symbol, direction and result). Apply both SQL migrations in order. The initial migration remains the verbatim Section 3 schema. The second implements atomic imports and restricts the internal seed function. The SQL acceptance check lives in supabase/tests/phase1.sql. See README.md for setup, verification and deployment.
+
+## Phase 2 implementation notes
+
+All metrics come from `src/core/calc.ts` (types in `src/core/types.ts`, fixture in `src/core/fixtures.ts`). Pages load trades with `engineTrades()` from `src/lib/data.ts` and pass them to the engine; the UI no longer calls `dashboard_kpis`. `supabase/tests/phase2.sql` cross-checks that function against the same fixture values. The compounded final return for the fixture is 1.48341%: the definition in Section 4 gives this value, so the test pins it instead of the "between 1.49 and 1.52" range. Breakdown rows carry a `key` (raw filter value) besides the display `label`. Filters for the trades list are parsed with `parseFilters` in `src/lib/schemas.ts`; `(none)` in a filter URL means the label is not set.
+

@@ -14,6 +14,7 @@ export default function Nav() {
             [
               ["/", "Dashboard"],
               ["/trades", "Trades"],
+              ["/analytics", "Analytics"],
               ["/settings", "Settings"],
             ] as const
           ).map(([href, name]) => (

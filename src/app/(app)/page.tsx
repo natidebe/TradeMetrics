@@ -1,97 +1,153 @@
 import Link from "next/link";
-import { z } from "zod";
-import { journal } from "@/lib/supabase/server";
-import { checked, listTrades } from "@/lib/data";
-import { signed } from "@/lib/format";
+import {
+  breakdown,
+  calendarMonth,
+  equity,
+  inRange,
+  kpis,
+  monthsWithTrades,
+  periodTotals,
+} from "@/core/calc";
+import { engineTrades, listTrades, threshold } from "@/lib/data";
+import { parsePeriod, yearsOf } from "@/lib/period";
+import { monthName, percent, ratio, shortDate, signed, tone } from "@/lib/format";
 import { TradeList } from "@/components/TradeList";
-const ratio = z.number().nullable();
-const schema = z.object({
-  total_trades: z.number(),
-  win_rate: ratio,
-  day_win_rate: ratio,
-  net_pct: z.number(),
-  expectancy: ratio,
-  profit_factor: ratio,
-  avg_win: ratio,
-  avg_loss: ratio,
-  max_drawdown: z.number(),
-  max_win_streak: z.number(),
-  max_loss_streak: z.number(),
-  best_session: z.string().nullable(),
-  days_traded: z.number(),
-});
-export default async function Dashboard() {
-  const { db } = await journal();
-  const [data, recent] = await Promise.all([
-    db.rpc("dashboard_kpis").single(),
-    listTrades("", 1, 5),
-  ]);
-  const k = schema.parse(checked(data));
-  const rate = (n: number | null) =>
-    n === null ? "—" : (n * 100).toFixed(2) + "%";
-  const tiles = [
-    ["Total trades", k.total_trades],
-    ["Win rate by trade", rate(k.win_rate)],
-    ["Win rate by day", rate(k.day_win_rate)],
-    ["Expectancy", signed(k.expectancy)],
-    ["Profit factor", k.profit_factor?.toFixed(2) ?? "—"],
-    ["Average win", signed(k.avg_win)],
-    ["Average loss", signed(k.avg_loss)],
-    ["Max drawdown", k.max_drawdown.toFixed(2) + "%"],
-    ["Longest win streak", k.max_win_streak],
-    ["Longest loss streak", k.max_loss_streak],
-    ["Best session", k.best_session ?? "—"],
-    ["Days traded", k.days_traded],
+import { PeriodNav } from "@/components/PeriodNav";
+import { CalendarGrid } from "@/components/CalendarGrid";
+import { EquityChart } from "@/components/EquityChart";
+import { PeriodBars } from "@/components/PeriodBars";
+import { BreakdownTable } from "@/components/BreakdownTable";
+
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ p?: string | string[] }>;
+}) {
+  const { p } = await searchParams;
+  const [all, limit] = await Promise.all([engineTrades(), threshold()]);
+  const months = monthsWithTrades(all);
+  const period = parsePeriod(typeof p === "string" ? p : undefined, months);
+  const range = { from: period.from, to: period.to };
+  const trades = inRange(all, period.from, period.to);
+  const recent = await listTrades({ ...range, page: 1 }, 5);
+  if (!all.length)
+    return (
+      <>
+        <header>
+          <h1>Dashboard</h1>
+        </header>
+        <section className="panel">
+          <h2>No trades yet</h2>
+          <p>
+            <Link href="/trades/new">Log your first trade</Link> or{" "}
+            <Link href="/import">import your workbook</Link> to see your
+            performance here.
+          </p>
+        </section>
+      </>
+    );
+  const k = kpis(trades, limit);
+  const monthly = period.kind === "month";
+  const bars = periodTotals(trades, monthly ? "week" : "month", limit).map((r) => ({
+    ...r,
+    label: monthly ? shortDate(r.start).slice(4) : monthName(r.start),
+  }));
+  const tiles: [string, string | number, number | null][] = [
+    ["Total trades", k.trades, null],
+    ["Win % by trade", percent(k.winRate), null],
+    ["Win % by day", percent(k.dayWinRate), null],
+    ["Expectancy", signed(k.expectancy), k.expectancy],
+    ["Profit factor", ratio(k.profitFactor), null],
+    ["Average win", signed(k.avgWin), k.avgWin],
+    ["Average loss", signed(k.avgLoss), k.avgLoss],
+    ["Max drawdown", signed(-k.maxDrawdown), -k.maxDrawdown],
+    ["Longest win streak", k.maxWinStreak, null],
+    ["Longest loss streak", k.maxLossStreak, null],
+    ["Best session", k.bestSession ?? "—", null],
+    ["Days traded", k.daysTraded, null],
   ];
   return (
     <>
       <header>
         <h1>Dashboard</h1>
       </header>
+      <PeriodNav
+        period={period}
+        years={yearsOf(months)}
+        latestMonth={months.at(-1)}
+        path="/"
+      />
       <section className="hero">
-        <div>
-          <span>All-time net return</span>
-          <strong
-            className={
-              k.net_pct < 0 ? "netLoss" : k.net_pct > 0 ? "netGain" : "netFlat"
-            }
-          >
-            {signed(k.net_pct)}
-          </strong>
-        </div>
+        <span>Net · {period.label}</span>
+        <strong className={k.net < 0 ? "netLoss" : k.net > 0 ? "netGain" : "netFlat"}>
+          {signed(k.net)}
+        </strong>
+        <span>
+          {k.wins} wins · {k.losses} losses · {k.breakevens} breakeven
+        </span>
       </section>
+      {k.trades === 0 && (
+        <section className="panel">
+          <p>
+            No trades in {period.label}. Pick another period above or{" "}
+            <Link href="/trades/new">add a trade</Link>.
+          </p>
+        </section>
+      )}
       <dl className="tiles">
-        {tiles.map(([title, value]) => (
+        {tiles.map(([title, value, sign]) => (
           <div key={title}>
             <dt>{title}</dt>
-            <dd
-              className={
-                typeof value === "string" && value.startsWith("-")
-                  ? "danger"
-                  : typeof value === "string" &&
-                      value.startsWith("+") &&
-                      value !== "+0.00%"
-                    ? "gain"
-                    : undefined
-              }
-            >
-              {value}
-            </dd>
+            <dd className={sign === null ? undefined : tone(sign)}>{value}</dd>
           </div>
         ))}
       </dl>
       <section className="panel">
+        <h2>Equity and drawdown</h2>
+        <EquityChart
+          additive={{ points: equity(trades, "additive"), maxDrawdown: k.maxDrawdown }}
+          compounded={{
+            points: equity(trades, "compounded"),
+            maxDrawdown: kpis(trades, limit, "compounded").maxDrawdown,
+          }}
+        />
+      </section>
+      {monthly && period.from && (
+        <section className="panel">
+          <h2>Calendar</h2>
+          <CalendarGrid
+            label={period.label}
+            weeks={calendarMonth(
+              trades,
+              Number(period.from.slice(0, 4)),
+              Number(period.from.slice(5, 7)),
+            )}
+          />
+        </section>
+      )}
+      <section className="panel">
+        <h2>{monthly ? "Weekly" : "Monthly"} totals</h2>
+        <PeriodBars rows={bars} caption={monthly ? "Week starting" : "Month"} />
+      </section>
+      <section className="panel">
+        <h2>Sessions</h2>
+        <BreakdownTable
+          rows={breakdown(trades, "session", limit)}
+          filter="session"
+          caption="Session"
+          range={range}
+        />
+      </section>
+      <section className="panel">
         <div className="sectionTitle">
-          <h2>Recent trades</h2>
+          <h2>Last 5 trades</h2>
           <Link href="/trades">View all</Link>
         </div>
         {recent.rows.length ? (
           <TradeList rows={recent.rows} />
         ) : (
           <p>
-            <Link href="/trades/new">Log your first trade</Link> or{" "}
-            <Link href="/import">import your workbook</Link> to see your
-            performance.
+            No trades in {period.label}. <Link href="/trades/new">Add a trade</Link>.
           </p>
         )}
       </section>

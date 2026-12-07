@@ -100,9 +100,9 @@ describe("trade entry", () => {
       plan_followed: null,
     }));
   it("uses strict thresholds with integer precision", () => {
-    expect(outcome(0.1 + 0.1)).toBe("Breakeven");
-    expect(outcome(-0.2)).toBe("Breakeven");
-    expect(outcome(0.201)).toBe("Win");
-    expect(outcome(-0.201)).toBe("Loss");
+    expect(outcome(0.1 + 0.1)).toBe("breakeven");
+    expect(outcome(-0.2)).toBe("breakeven");
+    expect(outcome(0.201)).toBe("win");
+    expect(outcome(-0.201)).toBe("loss");
   });
 });

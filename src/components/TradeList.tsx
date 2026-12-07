@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Fact } from "@/lib/data";
-import { signed } from "@/lib/format";
+import { signed, tone } from "@/lib/format";
 export function TradeList({ rows }: { rows: Fact[] }) {
   return (
     <ul className="tradeList">
@@ -16,15 +16,7 @@ export function TradeList({ rows }: { rows: Fact[] }) {
                   .join(" · ")}
               </small>
             </span>
-            <b
-              className={
-                t.result_pct > 0
-                  ? "gain"
-                  : t.result_pct < 0
-                    ? "danger"
-                    : "muted"
-              }
-            >
+            <b className={tone(t.result_pct)}>
               {signed(t.result_pct)}
             </b>
           </Link>

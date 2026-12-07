@@ -162,7 +162,11 @@ export function TradeForm({ trade, lists, symbols, threshold, owner }: Props) {
             />
           </label>
           {result !== "" && (
-            <output>{outcome(Number(result), threshold)}</output>
+            <output className={"outcome " + outcome(Number(result), threshold)}>
+              {{ win: "Win", loss: "Loss", breakeven: "Breakeven" }[
+                outcome(Number(result), threshold)
+              ]}
+            </output>
           )}
           <div className="formgrid">
             {(["sessions", "setups", "emotions"] as const).map((k) => {

@@ -1,6 +1,6 @@
-﻿# TradeMetrics
+# TradeMetrics
 
-TradeMetrics is an installable, mobile-first personal trading journal. Phase 1 includes email/password sign-in, trade entry and editing, soft deletion with a ten-second Undo, a paginated trade log with symbol search, label settings, Excel import, all-time dashboard tiles, and JSON export. The offline page explains how to reconnect. Offline trade entry is scheduled for Phase 3.
+TradeMetrics is an installable, mobile-first personal trading journal. It has email/password sign-in, trade entry and editing, soft deletion with a ten-second Undo, label settings, Excel import and JSON export (Phase 1). Phase 2 adds the calculation engine in `src/core/calc.ts`, a dashboard with a period selector (`?p=2026-08`, `?p=2026`, `?p=all`), KPI tiles, equity and drawdown chart (additive or compounded), calendar, weekly and monthly totals, a session table, an Analytics page with seven breakdowns, and a trades list with the full filter set in the URL. Offline trade entry is scheduled for Phase 3.
 
 ## Set up the journal
 
@@ -17,11 +17,17 @@ TradeMetrics is an installable, mobile-first personal trading journal. Phase 1 i
 | --- | --- |
 | npm run dev | Start the development server |
 | npm run lint | Type-check the project |
-| npm test | Run the import and trade validation tests |
+| npm test | Run the calculation engine, import, period and filter tests |
 | npm run build | Produce the optimized application |
 | npm start | Serve the production build and test the service worker |
 
-The database enforces user isolation. All journal reads and writes use the signed-in user’s session. Phase 1 uses the dashboard_kpis SQL function for the dashboard and the shared outcome function for the form. The service worker caches static assets and the public offline fallback. Settings → Export JSON downloads the profile, accounts, all lookup labels (including archived labels) and active trades.
+The database enforces user isolation. All journal reads and writes use the signed-in user’s session. Every number on screen comes from `src/core/calc.ts`; the UI no longer calls `dashboard_kpis`, which remains only as a cross-check ([phase2.sql](supabase/tests/phase2.sql)). The trades list's Result filter compares against the profile's win threshold in the query, using the same strict rule as `outcome()`. The service worker caches static assets and the public offline fallback. Settings → Export JSON downloads the profile, accounts, all lookup labels (including archived labels) and active trades.
+
+## Phase 2 acceptance checks
+
+- `npm test` asserts every value in AGENTS.md Section 4 for All-time and August 2026, the calendar, weekly and monthly totals and the breakdowns.
+- With one test user in a test Supabase project, run [phase2.sql](supabase/tests/phase2.sql) in SQL Editor. It loads the fixture (dated 1990 so it cannot mix with real trades), checks that `dashboard_kpis` returns the same values, and rolls back.
+- Import the workbook, open `/?p=2026-08` and `/?p=all`, and compare the tiles with the Expected values table. Check the calendar and charts at 360 px width in light and dark mode.
 
 ## Phase 1 acceptance checks
 

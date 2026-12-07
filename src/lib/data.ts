@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { journal } from "./supabase/server";
-import { lookup, tradeInput, id, type Kind } from "./schemas";
+import {
+  lookup,
+  tradeInput,
+  id,
+  NONE,
+  type Filters,
+  type Kind,
+} from "./schemas";
+import type { Trade } from "@/core/types";
 export const factsSchema = tradeInput.extend({
   id,
   session_name: z.string().nullable(),
@@ -30,14 +38,96 @@ export async function lookups() {
   const [sessions, setups, emotions] = await Promise.all(kinds.map(fetch));
   return { sessions, setups, emotions };
 }
-export async function listTrades(symbol = "", page = 1, size = 50) {
+export async function threshold() {
   const { db } = await journal();
+  return z
+    .object({ win_threshold_pct: z.number() })
+    .parse(checked(await db.from("profiles").select("win_threshold_pct").single()))
+    .win_threshold_pct;
+}
+
+const engineRow = z.object({
+  id,
+  trade_date: z.string(),
+  trade_time: z.string().nullable(),
+  created_at: z.string(),
+  symbol: z.string(),
+  direction: z.enum(["long", "short"]),
+  result_pct: z.number(),
+  session_name: z.string().nullable(),
+  setup_name: z.string().nullable(),
+  emotion_name: z.string().nullable(),
+  plan_followed: z.boolean().nullable(),
+});
+/** Every active trade in the shape the calculation engine expects. */
+export async function engineTrades(): Promise<Trade[]> {
+  const { db } = await journal();
+  const trades: Trade[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = engineRow.array().parse(
+      checked(
+        await db
+          .from("trade_facts")
+          .select(
+            "id,trade_date,trade_time,created_at,symbol,direction,result_pct,session_name,setup_name,emotion_name,plan_followed",
+          )
+          .order("id")
+          .range(offset, offset + 999),
+      ),
+    );
+    for (const r of rows)
+      trades.push({
+        id: r.id,
+        date: r.trade_date,
+        time: r.trade_time,
+        created: r.created_at,
+        symbol: r.symbol,
+        direction: r.direction,
+        pct: r.result_pct,
+        session: r.session_name,
+        setup: r.setup_name,
+        emotion: r.emotion_name,
+        plan: r.plan_followed,
+      });
+    if (rows.length < 1000) return trades;
+  }
+}
+
+export const PAGE_SIZE = 50;
+export async function listTrades(filters: Partial<Filters>, size = PAGE_SIZE) {
+  const { db } = await journal();
+  const page = filters.page ?? 1;
   let query = db.from("trade_facts").select("*", { count: "exact" });
-  if (symbol)
+  if (filters.symbol)
     query = query.ilike(
       "symbol",
-      "%" + symbol.replace(/[\\%_]/g, "\\$&") + "%",
+      "%" + filters.symbol.replace(/[\\%_]/g, "\\$&") + "%",
     );
+  if (filters.from) query = query.gte("trade_date", filters.from);
+  if (filters.to) query = query.lte("trade_date", filters.to);
+  for (const [key, column] of [
+    ["session", "session_name"],
+    ["setup", "setup_name"],
+    ["emotion", "emotion_name"],
+  ] as const) {
+    const value = filters[key];
+    if (value === NONE) query = query.is(column, null);
+    else if (value) query = query.eq(column, value);
+  }
+  if (filters.direction) query = query.eq("direction", filters.direction);
+  if (filters.weekday) query = query.eq("weekday", filters.weekday);
+  if (filters.plan === NONE) query = query.is("plan_followed", null);
+  else if (filters.plan) query = query.eq("plan_followed", filters.plan === "yes");
+  if (filters.result) {
+    // Same rule as core/calc outcome(): strictly beyond the threshold.
+    const limit = await threshold();
+    query =
+      filters.result === "win"
+        ? query.gt("result_pct", limit)
+        : filters.result === "loss"
+          ? query.lt("result_pct", -limit)
+          : query.gte("result_pct", -limit).lte("result_pct", limit);
+  }
   const res = await query
     .order("trade_date", { ascending: false })
     .order("trade_time", { ascending: false, nullsFirst: false })
@@ -76,16 +166,10 @@ export async function formOptions() {
     );
     return [...new Set(rows.map((r) => r.symbol))].sort();
   };
-  const [lists, past, profile] = await Promise.all([
+  const [lists, past, limit] = await Promise.all([
     lookups(),
     symbols(),
-    db.from("profiles").select("win_threshold_pct").single(),
+    threshold(),
   ]);
-  return {
-    lists,
-    symbols: past,
-    threshold: z
-      .object({ win_threshold_pct: z.number() })
-      .parse(checked(profile)).win_threshold_pct,
-  };
+  return { lists, symbols: past, threshold: limit };
 }

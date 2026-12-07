@@ -74,3 +74,38 @@ export function message(error: unknown) {
     ? error.message
     : "The request failed. Try again.";
 }
+/** Value used in filter URLs for "label not set". */
+export const NONE = "(none)";
+const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+export const filtersSchema = z.object({
+  symbol: z.string().trim().toUpperCase().max(20).catch(""),
+  from: optional(date),
+  to: optional(date),
+  session: optional(label),
+  setup: optional(label),
+  emotion: optional(label),
+  direction: optional(direction),
+  result: optional(z.enum(["win", "loss", "breakeven"])),
+  plan: optional(z.enum(["yes", "no", NONE])),
+  weekday: optional(z.enum(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])),
+  page: z.coerce.number().int().min(1).max(1000000).catch(1),
+});
+export type Filters = z.infer<typeof filtersSchema>;
+type Search = Record<string, string | string[] | undefined>;
+/** Parses URL search params; invalid values are dropped, never thrown. */
+export function parseFilters(search: Search): Filters {
+  const flat: Record<string, string> = {};
+  for (const [k, v] of Object.entries(search)) {
+    const first = Array.isArray(v) ? v[0] : v;
+    if (first !== undefined && first.trim() !== "") flat[k] = first;
+  }
+  return filtersSchema.parse(flat);
+}
+/** Link to the trades list with the given filters (page 1 unless given). */
+export function tradesHref(filters: Partial<Filters>) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters))
+    if (v !== undefined && v !== "" && !(k === "page" && v === 1)) params.set(k, String(v));
+  const query = params.toString();
+  return "/trades" + (query ? "?" + query : "");
+}

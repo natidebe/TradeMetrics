@@ -378,3 +378,213 @@ th {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+/* ---- Phase 2: dashboard, analytics, filters ---- */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.hero span {
+  display: block;
+  font-size: 0.9rem;
+}
+.period {
+  margin-bottom: 1rem;
+}
+.periodStep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.periodStep a {
+  min-width: 44px;
+  justify-content: center;
+  font-size: 1.6rem;
+  text-decoration: none;
+}
+.periodStep strong {
+  font-size: 1.2rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0.5rem 0;
+  list-style: none;
+}
+.chips a {
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  padding: 0 0.9rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.chips a[aria-current] {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+.segmented button {
+  border-radius: 0;
+  background: var(--card);
+  color: var(--text);
+  border: 0;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--card);
+}
+.summary,
+.note {
+  color: var(--muted);
+}
+.note {
+  margin: 0 0 1rem;
+}
+.badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.45rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.muted {
+  color: var(--muted);
+}
+.breakdown th[scope="row"] a {
+  min-height: 44px;
+  font-weight: 650;
+}
+.breakdown td,
+.breakdown th {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chart {
+  width: 100%;
+  min-width: 0;
+}
+.chart .grid line {
+  stroke: var(--line);
+}
+.chart .recharts-cartesian-axis-tick-value {
+  fill: var(--muted);
+  font-size: 0.75rem;
+}
+.chart .recharts-cartesian-axis-line {
+  stroke: var(--line);
+}
+.chart .equityLine .recharts-line-curve {
+  stroke: var(--accent);
+}
+.chart .drawdownArea .recharts-area-area {
+  fill: var(--loss);
+  fill-opacity: 0.25;
+}
+.chart .drawdownArea .recharts-area-curve {
+  stroke: var(--loss);
+}
+.chart .zeroLine line {
+  stroke: var(--muted);
+}
+.chart .bar-gain {
+  fill: var(--accent);
+}
+.chart .bar-danger {
+  fill: var(--loss);
+}
+.chart .bar-muted {
+  fill: var(--muted);
+}
+details > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--accent);
+}
+.calendar {
+  table-layout: fixed;
+  min-width: 300px;
+}
+.calendar th {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding: 0.3rem 0.1rem;
+}
+.calendar td {
+  padding: 0.15rem;
+  vertical-align: top;
+  height: 3.6rem;
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  text-align: center;
+}
+.calendar td.outside {
+  background: var(--bg);
+}
+.calendar td a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: 0.3rem;
+}
+.calendar td a:hover {
+  background: var(--tint);
+}
+.calendar .dayNum {
+  color: var(--muted);
+  display: block;
+}
+.calendar b {
+  font-size: 0.72rem;
+  letter-spacing: -0.04em;
+}
+.calendar small {
+  display: block;
+}
+.calendar .weekTotal {
+  background: var(--tint);
+}
+.outcome {
+  display: inline-block;
+  font-weight: 650;
+  margin-bottom: 0.4rem;
+}
+.outcome.win {
+  color: var(--accent);
+}
+.outcome.loss {
+  color: var(--loss);
+}
+.outcome.breakeven {
+  color: var(--muted);
+}
+.filters form {
+  padding-bottom: 0.5rem;
+}

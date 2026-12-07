@@ -16,15 +16,16 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "read-excel-file": "^6.0.1",
+    "recharts": "^3.11.3",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",
-    "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.0",
     "vitest": "^4.1.12"
   },
   "overrides": {
