@@ -62,21 +62,19 @@ export async function getTrade(key: string) {
 }
 export async function formOptions() {
   const { db } = await journal();
+  // Suggest symbols from the latest 1000 trades so the form stays fast.
   const symbols = async () => {
-    const names = new Set<string>();
-    for (let offset = 0; ; offset += 500) {
-      const rows = z.array(z.object({ symbol: z.string() })).parse(
-        checked(
-          await db
-            .from("trade_facts")
-            .select("symbol")
-            .order("id")
-            .range(offset, offset + 499),
-        ),
-      );
-      for (const row of rows) names.add(row.symbol);
-      if (rows.length < 500) return [...names].sort();
-    }
+    const rows = z.array(z.object({ symbol: z.string() })).parse(
+      checked(
+        await db
+          .from("trades")
+          .select("symbol")
+          .is("deleted_at", null)
+          .order("trade_date", { ascending: false })
+          .limit(1000),
+      ),
+    );
+    return [...new Set(rows.map((r) => r.symbol))].sort();
   };
   const [lists, past, profile] = await Promise.all([
     lookups(),

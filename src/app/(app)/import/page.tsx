@@ -7,12 +7,14 @@ import { Feedback } from "@/components/Forms";
 import { signed } from "@/lib/format";
 export default function ImportPage() {
   const [rows, setRows] = useState<ImportRow[]>([]),
-    [errors, setErrors] = useState<string[]>([]);
+    [errors, setErrors] = useState<string[]>([]),
+    [repeats, setRepeats] = useState<string[]>([]);
   const [state, setState] = useState<Reply>({}),
     [busy, start] = useTransition();
   function load(file?: File) {
     setRows([]);
     setErrors([]);
+    setRepeats([]);
     setState({});
     if (!file) return;
     start(async () => {
@@ -20,6 +22,7 @@ export default function ImportPage() {
         const preview = await parseWorkbook(file);
         setRows(preview.valid);
         setErrors(preview.errors);
+        setRepeats(preview.repeats);
         if (!preview.valid.length)
           setState({
             message:
@@ -55,6 +58,21 @@ export default function ImportPage() {
               <li key={e}>{e}</li>
             ))}
           </ul>
+        )}
+        {repeats.length > 0 && (
+          <>
+            <p>
+              These rows repeat an earlier row in the file. Trades that match
+              on date, symbol, direction and result are treated as one, so only
+              the first is imported. If they are separate trades, add the
+              repeat by hand after importing.
+            </p>
+            <ul role="status">
+              {repeats.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </>
         )}
         {rows.length > 0 && (
           <>

@@ -53,6 +53,27 @@ describe("workbook import", () => {
     });
     expect(errors[0]).toContain("Row 4");
   });
+  it("reads Buy and Sell as long and short", () => {
+    const { valid, errors } = parseRows([
+      header,
+      ["2026-08-03", "EURUSD", "Buy", 0.008],
+      ["2026-08-04", "GBPUSD", " SELL ", -0.005],
+      ["2026-08-05", "USDJPY", "sideways", 0.001],
+    ]);
+    expect(valid.map((r) => r.direction)).toEqual(["long", "short"]);
+    expect(errors).toEqual(["Row 4: check direction."]);
+  });
+  it("flags rows that repeat an earlier row in the file", () => {
+    const { valid, repeats } = parseRows([
+      header,
+      sample[0],
+      sample[1],
+      [...sample[0], "FVG"],
+    ]);
+    expect(valid).toHaveLength(3);
+    expect(repeats).toHaveLength(1);
+    expect(repeats[0]).toContain("Row 4 matches row 2");
+  });
   it("requires identifying columns", () =>
     expect(() => parseRows([["Date", "Symbol"]])).toThrow("Direction"));
 });

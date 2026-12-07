@@ -35,6 +35,8 @@ export async function middleware(req: NextRequest) {
       : !authenticated && path !== "/login"
         ? "/login"
         : null;
+  if (destination === "/login" && path.startsWith("/api/"))
+    return Response.json({ error: "Sign in required." }, { status: 401 });
   if (destination) {
     const redirect = NextResponse.redirect(new URL(destination, req.url));
     for (const cookie of response.cookies.getAll())

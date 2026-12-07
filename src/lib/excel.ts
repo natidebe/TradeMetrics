@@ -9,6 +9,11 @@ export function dedupeKey(
     Math.round(row.result_pct * 1000),
   ]);
 }
+const directions: Record<string, string> = { buy: "long", sell: "short" };
+function direction(value: unknown) {
+  const text = String(value ?? "").trim().toLowerCase();
+  return directions[text] ?? text;
+}
 export function parseRows(rows: unknown[][]) {
   const header = rows.findIndex((row) => String(row[0]).trim() === "Date");
   if (header < 0)
@@ -21,7 +26,9 @@ export function parseRows(rows: unknown[][]) {
       throw new Error("Missing column: " + required);
   }
   const valid: ImportRow[] = [],
-    errors: string[] = [];
+    errors: string[] = [],
+    repeats: string[] = [];
+  const seen = new Map<string, number>();
   rows.slice(header + 1).forEach((row, index) => {
     if (row.every((v) => v == null || String(v).trim() === "")) return;
     const get = (name: string) => row[columns.indexOf(name)] ?? null;
@@ -30,7 +37,7 @@ export function parseRows(rows: unknown[][]) {
     const parsed = importRow.safeParse({
       trade_date: d instanceof Date ? d.toISOString().slice(0, 10) : d,
       symbol: get("Symbol"),
-      direction: String(get("Direction")).trim().toLowerCase(),
+      direction: direction(get("Direction")),
       result_pct:
         typeof pct === "number" || (typeof pct === "string" && pct.trim())
           ? Math.round(Number(pct) * 100000) / 1000
@@ -40,17 +47,27 @@ export function parseRows(rows: unknown[][]) {
       emotion: get("Emotion") || null,
       note: get("Note") || null,
     });
-    if (parsed.success) valid.push(parsed.data);
-    else
+    const line = header + index + 2;
+    if (parsed.success) {
+      const key = dedupeKey(parsed.data);
+      const first = seen.get(key);
+      if (first === undefined) seen.set(key, line);
+      else
+        repeats.push(
+          "Row " + line + " matches row " + first +
+            " (same date, symbol, direction and result) and will be skipped.",
+        );
+      valid.push(parsed.data);
+    } else
       errors.push(
         "Row " +
-          (header + index + 2) +
+          line +
           ": check " +
           parsed.error.issues.map((i) => i.path.join(".")).join(", ") +
           ".",
       );
   });
-  return { valid, errors };
+  return { valid, errors, repeats };
 }
 export async function parseWorkbook(file: File) {
   const { default: read } = await import("read-excel-file");

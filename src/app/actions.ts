@@ -71,7 +71,8 @@ export async function deleteTrade(key: string, undo: boolean): Promise<Reply> {
       .update({ deleted_at: undo ? null : new Date().toISOString() })
       .eq("id", key);
     query = undo
-      ? query.gte("deleted_at", new Date(Date.now() - 10000).toISOString())
+      ? // The Undo button shows for 10 seconds; allow for a slow network.
+        query.gte("deleted_at", new Date(Date.now() - 60000).toISOString())
       : query.is("deleted_at", null);
     checked(await query.select("id").single());
     // Keep the editor mounted during the Undo window. Journal reads are dynamic.
