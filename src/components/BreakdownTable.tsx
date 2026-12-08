@@ -4,7 +4,7 @@ import type { BreakdownRow } from "@/core/types";
 import { NONE, tradesHref, type Filters } from "@/lib/schemas";
 import { percent, ratio, signed, tone } from "@/lib/format";
 
-export type FilterKey = "session" | "setup" | "emotion" | "symbol" | "direction" | "weekday" | "plan";
+export type FilterKey = "session" | "setup" | "emotion" | "symbol" | "direction" | "weekday" | "plan" | "tag";
 type Range = Pick<Filters, "from" | "to">;
 const href = (r: BreakdownRow, filter: FilterKey, range: Range) =>
   tradesHref({ ...range, [filter]: r.key ?? NONE });

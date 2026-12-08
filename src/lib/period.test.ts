@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePeriod } from "./period";
+import { parsePeriod, parseReviewPeriod } from "./period";
 import { parseFilters, tradesHref } from "./schemas";
 
 describe("period", () => {
@@ -59,5 +59,30 @@ describe("filters", () => {
     const back = parseFilters(Object.fromEntries(new URL(href, "http://x").searchParams));
     expect(back).toMatchObject({ session: "London/NY Overlap", from: "2026-08-01" });
     expect(tradesHref({})).toBe("/trades");
+  });
+});
+
+describe("review periods", () => {
+  it("defaults to the week holding today, Monday first", () => {
+    expect(parseReviewPeriod(null, null, "2026-08-13")).toMatchObject({
+      period: "week",
+      start: "2026-08-10",
+      to: "2026-08-16",
+      label: "10 Aug – 16 Aug 2026",
+      prev: "w=2026-08-03",
+      next: "w=2026-08-17",
+    });
+  });
+  it("crosses month and year ends", () => {
+    expect(parseReviewPeriod("2026-01-01", null, "2026-08-13")).toMatchObject({ start: "2025-12-29", to: "2026-01-04" });
+    expect(parseReviewPeriod(null, "2026-12", "2026-08-13")).toMatchObject({
+      period: "month",
+      from: "2026-12-01",
+      to: "2026-12-31",
+      next: "m=2027-01",
+    });
+  });
+  it("ignores invalid values", () => {
+    expect(parseReviewPeriod("nope", "2026-13", "2026-08-13").start).toBe("2026-08-10");
   });
 });

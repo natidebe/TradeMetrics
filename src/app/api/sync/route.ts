@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { journal } from "@/lib/supabase/server";
-import { kinds } from "@/lib/data";
-import { pushRow, serverTrade } from "@/lib/schemas";
+import { kinds, TABLE } from "@/lib/data";
+import { pushRow, serverReview, serverTrade } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const fail = (status: number, error: string) => Response.json({ error }, { status, headers });
 const COLUMNS =
-  "id,trade_date,trade_time,symbol,direction,result_pct,session_id,setup_id,emotion_id,plan_followed,note,before_path,after_path,created_at,updated_at,deleted_at";
+  "id,trade_date,trade_time,symbol,direction,result_pct,session_id,setup_id,emotion_id,plan_followed,note,tags,before_path,after_path,created_at,updated_at,deleted_at";
 
-/** Pull: lookups, threshold and every trade changed since ?since=, deletions included. */
+/**
+ * Pull: labels, settings, all reviews (few, so no cursor) and every trade
+ * changed since ?since=, deletions included.
+ */
 export async function GET(request: Request) {
   let session;
   try {
@@ -34,19 +37,26 @@ export async function GET(request: Request) {
     const lookups = (
       await Promise.all(
         kinds.map(async (kind) => {
-          const res = await db.from(kind).select("id,name,sort_order,archived_at");
+          const res = await db.from(TABLE[kind]).select("id,name,sort_order,archived_at");
           if (res.error) throw new Error(res.error.message);
           return res.data.map((row) => ({ ...row, kind }));
         }),
       )
     ).flat();
-    const profile = await db.from("profiles").select("win_threshold_pct").single();
+    const profile = await db
+      .from("profiles")
+      .select("win_threshold_pct,tilt_loss_streak,tilt_daily_trades")
+      .single();
     if (profile.error) throw new Error(profile.error.message);
+    const reviews = await db.from("reviews").select("id,period,period_start,reflection,actions,updated_at");
+    if (reviews.error) throw new Error(reviews.error.message);
     const rows = serverTrade.array().parse(trades);
     return Response.json(
       {
         user: { id: user.id, email: user.email ?? null },
         threshold: profile.data.win_threshold_pct,
+        tilt: { lossStreak: profile.data.tilt_loss_streak, dailyTrades: profile.data.tilt_daily_trades },
+        reviews: serverReview.array().parse(reviews.data),
         lookups,
         trades: rows,
         cursor: rows.at(-1)?.updated_at ?? (since.success ? since.data : null),

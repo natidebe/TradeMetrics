@@ -8,6 +8,7 @@ import {
   monthsWithTrades,
   outcome,
   periodTotals,
+  processOutcome,
   sortTrades,
   weekStart,
 } from "./calc";
@@ -247,5 +248,28 @@ describe("breakdowns", () => {
       ["no", "Not followed"],
     ]);
     expect(breakdown([trade(1)], "setup")[0]).toMatchObject({ key: null, label: "(none)" });
+  });
+});
+
+describe("tags and process versus outcome (Phase 4)", () => {
+  const tagged = [
+    trade(1, "2026-08-03", { id: "a", tags: ["A+", "news"], plan: true }),
+    trade(-0.5, "2026-08-04", { id: "b", tags: ["news"], plan: false }),
+    trade(0.1, "2026-08-05", { id: "c", plan: true }),
+    trade(-1, "2026-08-06", { id: "d", plan: null }),
+  ];
+  it("a trade counts under each of its tags", () => {
+    const rows = breakdown(tagged, "tag");
+    const by = Object.fromEntries(rows.map((r) => [r.label, [r.trades, r.net]]));
+    expect(by).toEqual({ "A+": [1, 1], news: [2, 0.5], "(none)": [2, -0.9] });
+    expect(rows.find((r) => r.label === "(none)")?.key).toBeNull();
+  });
+  it("splits outcomes by plan rating", () => {
+    expect(processOutcome(tagged)).toEqual([
+      { plan: "yes", trades: 2, wins: 1, losses: 0, breakevens: 1, net: 1.1 },
+      { plan: "no", trades: 1, wins: 0, losses: 1, breakevens: 0, net: -0.5 },
+      { plan: "unrated", trades: 1, wins: 0, losses: 1, breakevens: 0, net: -1 },
+    ]);
+    expect(processOutcome([]).every((r) => r.trades === 0 && r.net === 0)).toBe(true);
   });
 });

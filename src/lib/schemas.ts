@@ -12,8 +12,19 @@ export const result = z
     "Use at most three decimal places.",
   );
 export const label = z.string().trim().min(1).max(40);
-export const kind = z.enum(["sessions", "setups", "emotions"]);
+export const kind = z.enum(["sessions", "setups", "emotions", "checklist"]);
 export type Kind = z.infer<typeof kind>;
+/** Checklist items are sentences, so they may be longer than labels. */
+export const checklistItem = z.string().trim().min(1).max(120);
+export const tag = z.string().trim().min(1).max(30);
+export const tags = z
+  .array(tag)
+  .max(20)
+  .transform((list) => [...new Set(list)]);
+export const tilt = z.object({
+  lossStreak: z.number().int().min(0).max(20),
+  dailyTrades: z.number().int().min(0).max(50),
+});
 export const tradeInput = z.object({
   trade_date: date,
   symbol,
@@ -24,6 +35,7 @@ export const tradeInput = z.object({
   emotion_id: id.nullable(),
   plan_followed: z.boolean().nullable(),
   note: z.string().max(4000).nullable(),
+  tags: tags.default([]),
 });
 export const importRow = tradeInput
   .pick({
@@ -74,6 +86,7 @@ export const filtersSchema = z.object({
   result: optional(z.enum(["win", "loss", "breakeven"])),
   plan: optional(z.enum(["yes", "no", NONE])),
   weekday: optional(z.enum(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])),
+  tag: optional(tag),
   page: z.coerce.number().int().min(1).max(1000000).catch(1),
 });
 export type Filters = z.infer<typeof filtersSchema>;
@@ -111,9 +124,21 @@ export const serverTrade = pushRow.extend({
   after_path: z.string().nullable(),
   updated_at: timestamp,
 });
+/** A weekly or monthly review as the device pushes it. */
+export const reviewRow = z.object({
+  id,
+  period: z.enum(["week", "month"]),
+  period_start: date,
+  reflection: z.string().max(8000),
+  actions: z.array(z.object({ text: z.string().trim().min(1).max(200), done: z.boolean() })).max(50),
+});
+export type ReviewRow = z.infer<typeof reviewRow>;
+export const serverReview = reviewRow.extend({ updated_at: timestamp });
 export const pullResult = z.object({
   user: z.object({ id, email: z.string().nullable() }),
   threshold: z.number(),
+  tilt,
+  reviews: z.array(serverReview),
   lookups: z.array(
     z.object({
       id,

@@ -10,7 +10,9 @@ export async function GET() {
       "sessions",
       "setups",
       "emotions",
+      "checklist_items",
       "trades",
+      "reviews",
     ];
     const entries = await Promise.all(
       tables.map(async (table) => {

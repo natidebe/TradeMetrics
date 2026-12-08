@@ -25,6 +25,7 @@ export function TradeRow({
     t.setup,
     showDate ? null : t.emotion,
     showDate || t.plan === null ? null : t.plan ? "Plan ✓" : "Plan ✗",
+    ...(showDate ? [] : t.tags.map((tag) => "#" + tag)),
   ].filter(Boolean);
   return (
     <Link className="tradeRow" href={"/trades/" + t.id}>

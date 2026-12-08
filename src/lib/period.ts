@@ -1,4 +1,4 @@
-import { monthEnd } from "../core/calc";
+import { addDays, monthEnd, weekStart } from "../core/calc";
 
 export type Period = {
   kind: "month" | "year" | "all";
@@ -51,5 +51,48 @@ export function parsePeriod(raw: string | undefined, months: string[]): Period {
     to: monthEnd(value),
     prev: shiftMonth(value, -1),
     next: shiftMonth(value, 1),
+  };
+}
+
+export type ReviewPeriod = {
+  period: "week" | "month";
+  /** First day: a Monday for weeks, the 1st for months. */
+  start: string;
+  from: string;
+  to: string;
+  label: string;
+  /** Query strings for the neighbouring periods: w=YYYY-MM-DD or m=YYYY-MM. */
+  prev: string;
+  next: string;
+};
+
+const short = (date: string) => `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+
+/**
+ * Reads ?w= (any day of the week) or ?m= (YYYY-MM) for the Review page.
+ * Missing or invalid values give the week that holds `today`.
+ */
+export function parseReviewPeriod(w: string | null, m: string | null, today: string): ReviewPeriod {
+  if (m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m))
+    return {
+      period: "month",
+      start: m + "-01",
+      from: m + "-01",
+      to: monthEnd(m),
+      label: monthLabel(m),
+      prev: "m=" + shiftMonth(m, -1),
+      next: "m=" + shiftMonth(m, 1),
+    };
+  const day = w && /^\d{4}-\d{2}-\d{2}$/.test(w) && !Number.isNaN(Date.parse(w)) ? w : today;
+  const start = weekStart(day);
+  const to = addDays(start, 6);
+  return {
+    period: "week",
+    start,
+    from: start,
+    to,
+    label: `${short(start)} – ${short(to)} ${to.slice(0, 4)}`,
+    prev: "w=" + addDays(start, -7),
+    next: "w=" + addDays(start, 7),
   };
 }

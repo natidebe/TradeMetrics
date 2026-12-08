@@ -3,7 +3,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { liveQuery } from "dexie";
 import { DEFAULT_THRESHOLD } from "@/core/calc";
 import type { Trade } from "@/core/types";
-import { db, getMeta, type LocalLookup, type LocalTrade } from "./db";
+import { DEFAULT_TILT, type TiltLimits } from "@/core/warnings";
+import { db, getMeta, type LocalLookup, type LocalReview, type LocalTrade } from "./db";
 import { toEngine } from "./repo";
 import { syncStatus } from "./sync";
 
@@ -24,6 +25,8 @@ export type Journal = {
   trades: Trade[];
   lookups: LocalLookup[];
   threshold: number;
+  tilt: TiltLimits;
+  reviews: LocalReview[];
   email: string | null;
   userId: string | null;
   /** True once the device has ever pulled from the cloud. */
@@ -34,10 +37,12 @@ export type Journal = {
 export function useJournal(): Journal | undefined {
   return useLive(async () => {
     const store = db();
-    const [rows, lookups, threshold, email, userId] = await Promise.all([
+    const [rows, lookups, reviews, threshold, tilt, email, userId] = await Promise.all([
       store.trades.toArray(),
       store.lookups.toArray(),
+      store.reviews.toArray(),
       getMeta<number>(store, "threshold"),
+      getMeta<TiltLimits>(store, "tilt"),
       getMeta<string | null>(store, "email"),
       getMeta<string>(store, "userId"),
     ]);
@@ -47,6 +52,8 @@ export function useJournal(): Journal | undefined {
       trades: toEngine(rows, lookups),
       lookups,
       threshold: threshold ?? DEFAULT_THRESHOLD,
+      tilt: tilt ?? DEFAULT_TILT,
+      reviews,
       email: email ?? null,
       userId: userId ?? null,
       loaded: userId !== undefined,

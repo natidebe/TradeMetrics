@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { outcome, sortTrades } from "@/core/calc";
+import { tiltWarnings, tradeWarnings } from "@/core/warnings";
 import { db, getMeta, setMeta, type LocalTrade, type LookupKind, type Slot } from "@/lib/offline/db";
 import { attachImage, localDeleteTrade, localSaveTrade } from "@/lib/offline/repo";
 import { syncNow } from "@/lib/offline/sync";
 import { useJournal, useLive, useOnline } from "@/lib/offline/hooks";
 import { compressImage } from "@/lib/images";
-import { message } from "@/lib/schemas";
+import { message, tag as tagSchema } from "@/lib/schemas";
 import { deviceDate, signed } from "@/lib/format";
 import { FirstSync } from "../PageHeader";
 import { Icon } from "../Icons";
@@ -16,6 +17,7 @@ import { showToast } from "../Toast";
 
 const BADGE = { win: "Win", loss: "Loss", breakeven: "BE" };
 type Last = { symbol?: string; session?: string };
+type LabelKind = Exclude<LookupKind, "checklist">;
 
 /** Reads the trade id from the address bar, so a cached edit shell works for any trade offline. */
 function useTradeId(editing: boolean) {
@@ -74,13 +76,16 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
   const [symbol, setSymbol] = useState(trade?.symbol ?? "");
   const [sign, setSign] = useState<1 | -1>(trade && trade.result_pct < 0 ? -1 : 1);
   const [amount, setAmount] = useState(trade ? String(Math.abs(trade.result_pct)) : "");
-  const [labels, setLabels] = useState<Record<LookupKind, string | null>>({
+  const [labels, setLabels] = useState<Record<LabelKind, string | null>>({
     sessions: trade?.session_id ?? null,
     setups: trade?.setup_id ?? null,
     emotions: trade?.emotion_id ?? null,
   });
   const [date, setDate] = useState(trade?.trade_date ?? "");
   const [note, setNote] = useState(trade?.note ?? "");
+  const [tags, setTags] = useState<string[]>(trade?.tags ?? []);
+  const [tagText, setTagText] = useState("");
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [shots, setShots] = useState<Partial<Record<Slot, Blob>>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,6 +111,27 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
   );
   const value = amount.trim() === "" ? null : sign * Number(amount);
   const result = value === null || Number.isNaN(value) ? null : outcome(value, threshold);
+  const recentTags = useMemo(
+    () => [...new Set(sortTrades(journal.trades).reverse().flatMap((t) => t.tags))].slice(0, 12),
+    [journal.trades],
+  );
+  const checklist = lookups.filter((l) => l.kind === "checklist" && !l.archived_at);
+  // Advisory only. Tilt rules look ahead to the next trade, so they apply to new trades.
+  const warnings = date
+    ? [
+        ...(trade ? [] : tiltWarnings(journal.trades, date, journal.tilt, threshold)),
+        ...tradeWarnings({ date, pct: value !== null && !Number.isNaN(value) ? value : null }, deviceDate()),
+      ]
+    : [];
+
+  function addTag(raw: string) {
+    const parsed = tagSchema.safeParse(raw.replace(/^#/, ""));
+    if (!parsed.success) return setError("A tag is 1 to 30 characters.");
+    if (tags.length >= 20) return setError("A trade can have up to 20 tags.");
+    setError(null);
+    setTags((v) => (v.includes(parsed.data) ? v : [...v, parsed.data]));
+    setTagText("");
+  }
 
   async function save(form: HTMLFormElement, again = false) {
     const data = new FormData(form);
@@ -125,6 +151,7 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
           emotion_id: labels.emotions,
           plan_followed: plan === "yes" ? true : plan === "no" ? false : null,
           note: note.trim() ? note : null,
+          tags,
         },
         trade?.id ?? null,
       );
@@ -138,6 +165,8 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
         setSign(1);
         setNote("");
         setShots({});
+        setTags([]);
+        setTicked(new Set());
         setLabels((v) => ({ ...v, setups: null, emotions: null }));
         window.scrollTo({ top: 0 });
       } else router.push("/trades");
@@ -165,7 +194,7 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
     }
   }
 
-  const chipGroup = (kind: LookupKind, title: string, hint?: string) => {
+  const chipGroup = (kind: LabelKind, title: string, hint?: string) => {
     const options = lookups.filter((l) => l.kind === kind && (!l.archived_at || l.id === labels[kind]));
     return (
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -202,6 +231,36 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
       }}
     >
       <Head title={trade ? "Edit trade" : "Add trade"} />
+      {!trade && checklist.length > 0 && (
+        <details className="card checklist" open>
+          <summary>
+            Pre-trade checklist{" "}
+            <span className="hint mono">
+              · {ticked.size}/{checklist.length}
+            </span>
+          </summary>
+          <ul>
+            {checklist.map((item) => (
+              <li key={item.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={ticked.has(item.id)}
+                    onChange={() =>
+                      setTicked((v) => {
+                        const next = new Set(v);
+                        if (!next.delete(item.id)) next.add(item.id);
+                        return next;
+                      })
+                    }
+                  />
+                  {item.name}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <label className="field">
         Symbol <span className="hint">· required</span>
         <input
@@ -304,6 +363,49 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
         </div>
       </fieldset>
 
+      <div className="field">
+        <label htmlFor="tag">
+          Tags <span className="hint">· optional</span>
+        </label>
+        <div className="inlineForm">
+          <input
+            id="tag"
+            value={tagText}
+            maxLength={30}
+            autoComplete="off"
+            placeholder="e.g. A+ setup"
+            enterKeyHint="done"
+            onChange={(e) => setTagText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === ",") {
+                e.preventDefault();
+                if (tagText.trim()) addTag(tagText);
+              }
+            }}
+            style={{ flex: 1 }}
+          />
+          <button type="button" className="outline" disabled={!tagText.trim()} onClick={() => addTag(tagText)}>
+            Add tag
+          </button>
+        </div>
+        {(tags.length > 0 || recentTags.length > 0) && (
+          <div className="chipGroup" style={{ marginTop: 8 }} aria-label="Tags">
+            {tags.map((t) => (
+              <button key={t} type="button" className="chip" aria-pressed="true" aria-label={`Remove tag ${t}`} onClick={() => setTags((v) => v.filter((x) => x !== t))}>
+                <Icon name="check" />#{t}
+              </button>
+            ))}
+            {recentTags
+              .filter((t) => !tags.includes(t))
+              .map((t) => (
+                <button key={t} type="button" className="chip" aria-pressed="false" onClick={() => addTag(t)}>
+                  #{t}
+                </button>
+              ))}
+          </div>
+        )}
+      </div>
+
       <label className="field">
         Date <span className="hint">· {trade ? "trade day" : "today"}</span>
         <input className="mono" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
@@ -345,6 +447,17 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
         </div>
       </fieldset>
 
+      {warnings.length > 0 && (
+        <div className="warnBox" role="status">
+          <b>Before you save</b>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {warnings.map((w) => (
+              <li key={w.rule}>{w.text}</li>
+            ))}
+          </ul>
+          <small>Advisory only. You can still save.</small>
+        </div>
+      )}
       {error && (
         <p className="errorBox" role="alert">
           {error}

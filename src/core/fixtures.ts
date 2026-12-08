@@ -28,6 +28,7 @@ export const workbook: Trade[] = rows.map(
     setup,
     emotion,
     plan: null,
+    tags: [],
   }),
 );
 
@@ -44,6 +45,7 @@ export function trade(pct: number, date = "2026-08-03", extra: Partial<Trade> = 
     setup: null,
     emotion: null,
     plan: null,
+    tags: [],
     ...extra,
   };
 }

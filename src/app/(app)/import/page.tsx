@@ -8,6 +8,7 @@ import { signed } from "@/lib/format";
 import { syncNow } from "@/lib/offline/sync";
 import { useOnline } from "@/lib/offline/hooks";
 import { PageHeader } from "@/components/PageHeader";
+import { RestoreBackup } from "@/components/Backup";
 export default function ImportPage() {
   const [rows, setRows] = useState<ImportRow[]>([]),
     [errors, setErrors] = useState<string[]>([]),
@@ -139,6 +140,8 @@ export default function ImportPage() {
         {busy && <p role="status">Processing workbook…</p>}
         <Feedback state={state} />
       </section>
+      <div style={{ height: 16 }} />
+      <RestoreBackup />
     </>
   );
 }

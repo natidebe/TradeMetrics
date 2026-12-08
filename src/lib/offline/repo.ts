@@ -1,6 +1,6 @@
-import { tradeInput } from "@/lib/schemas";
+import { reviewRow, tradeInput } from "@/lib/schemas";
 import type { Trade } from "@/core/types";
-import type { JournalDb, LocalLookup, LocalTrade, OutboxOp, Slot } from "./db";
+import type { JournalDb, LocalLookup, LocalReview, LocalTrade, OutboxOp, Slot } from "./db";
 
 /** Adds an outbox operation, reusing a waiting one for the same trade or image. */
 export async function enqueue(store: JournalDb, op: Pick<OutboxOp, "kind" | "tradeId" | "slot">) {
@@ -86,5 +86,33 @@ export function toEngine(rows: LocalTrade[], lookups: LocalLookup[]): Trade[] {
       setup: name(r.setup_id),
       emotion: name(r.emotion_id),
       plan: r.plan_followed,
+      tags: r.tags ?? [],
     }));
+}
+
+/**
+ * Saves a review for one period. A period has at most one review: an existing
+ * one (pulled from the cloud or written earlier) is updated in place.
+ */
+export async function localSaveReview(
+  store: JournalDb,
+  input: Omit<LocalReview, "id" | "updated_at" | "sync" | "rev" | "error">,
+  now = new Date(),
+): Promise<LocalReview> {
+  return store.transaction("rw", store.reviews, store.outbox, async () => {
+    const existing = await store.reviews
+      .where("[period+period_start]")
+      .equals([input.period, input.period_start])
+      .first();
+    const data = reviewRow.parse({ ...input, id: existing?.id ?? crypto.randomUUID() });
+    const row: LocalReview = {
+      ...data,
+      updated_at: now.toISOString(),
+      sync: "pending",
+      rev: (existing?.rev ?? 0) + 1,
+    };
+    await store.reviews.put(row);
+    await enqueue(store, { kind: "review", tradeId: row.id });
+    return row;
+  });
 }

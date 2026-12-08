@@ -9,7 +9,8 @@ export type Dimension =
   | "symbol"
   | "direction"
   | "weekday"
-  | "plan";
+  | "plan"
+  | "tag";
 
 /** One trade as the engine sees it. `pct` is percent of account: 0.6 means +0.6%. */
 export type Trade = {
@@ -24,6 +25,7 @@ export type Trade = {
   setup: string | null;
   emotion: string | null;
   plan: boolean | null;
+  tags: string[];
 };
 
 export type Kpis = {
@@ -93,4 +95,14 @@ export type BreakdownRow = {
   profitFactor: number | null;
   best: number;
   worst: number;
+};
+
+/** One row of the process versus outcome table: plan rating against result. */
+export type ProcessRow = {
+  plan: "yes" | "no" | "unrated";
+  trades: number;
+  wins: number;
+  losses: number;
+  breakevens: number;
+  net: number;
 };

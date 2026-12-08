@@ -21,6 +21,7 @@ export function filterTrades(trades: Trade[], f: Partial<Filters>, threshold: nu
         (!f.direction || t.direction === f.direction) &&
         (!f.result || outcome(t.pct, threshold) === f.result) &&
         (!f.weekday || weekday(t.date) === f.weekday) &&
+        (!f.tag || (f.tag === NONE ? t.tags.length === 0 : t.tags.includes(f.tag))) &&
         (!f.plan || (f.plan === NONE ? t.plan === null : t.plan === (f.plan === "yes"))),
     ),
   ).reverse();

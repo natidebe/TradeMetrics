@@ -10,6 +10,7 @@ import type {
   Mode,
   Outcome,
   PeriodTotal,
+  ProcessRow,
   Trade,
 } from "./types";
 
@@ -255,7 +256,12 @@ export function calendarMonth(
 }
 
 // ---- Breakdowns -------------------------------------------------------------
-function dimensionKey(t: Trade, dim: Dimension): string | null {
+/** The values a trade counts under. Only tags give more than one. */
+function dimensionKeys(t: Trade, dim: Dimension): (string | null)[] {
+  if (dim === "tag") return t.tags.length ? [...new Set(t.tags)] : [null];
+  return [dimensionKey(t, dim)];
+}
+function dimensionKey(t: Trade, dim: Exclude<Dimension, "tag">): string | null {
   switch (dim) {
     case "session":
       return t.session;
@@ -280,17 +286,19 @@ function dimensionLabel(key: string | null, dim: Dimension) {
   return key;
 }
 
-/** One row per value of the dimension, highest net first. */
+/** One row per value of the dimension, highest net first. A trade with several tags counts under each. */
 export function breakdown(
   trades: readonly Trade[],
   dim: Dimension,
   threshold = DEFAULT_THRESHOLD,
 ): BreakdownRow[] {
   const groups = new Map<string | null, number[]>();
-  for (const t of trades) {
-    const key = dimensionKey(t, dim);
-    groups.set(key, [...(groups.get(key) ?? []), toThousandths(t.pct)]);
-  }
+  for (const t of trades)
+    for (const key of dimensionKeys(t, dim)) {
+      const units = groups.get(key);
+      if (units) units.push(toThousandths(t.pct));
+      else groups.set(key, [toThousandths(t.pct)]);
+    }
   return [...groups.entries()]
     .map(([key, units]) => {
       const net = units.reduce((s, u) => s + u, 0);
@@ -317,4 +325,26 @@ export function breakdown(
       };
     })
     .sort((a, b) => b.net - a.net || compare(a.label, b.label));
+}
+
+/** Process versus outcome: did following the plan line up with the result? Fixed row order. */
+export function processOutcome(trades: readonly Trade[], threshold = DEFAULT_THRESHOLD): ProcessRow[] {
+  const rows: ProcessRow[] = (["yes", "no", "unrated"] as const).map((plan) => ({
+    plan,
+    trades: 0,
+    wins: 0,
+    losses: 0,
+    breakevens: 0,
+    net: 0,
+  }));
+  for (const t of trades) {
+    const row = rows[t.plan === true ? 0 : t.plan === false ? 1 : 2];
+    const o = outcome(t.pct, threshold);
+    row.trades++;
+    if (o === "win") row.wins++;
+    else if (o === "loss") row.losses++;
+    else row.breakevens++;
+    row.net += toThousandths(t.pct);
+  }
+  return rows.map((r) => ({ ...r, net: fromThousandths(r.net) }));
 }

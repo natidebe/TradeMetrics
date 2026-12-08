@@ -1,5 +1,12 @@
 import type { Kind } from "./schemas";
-export const kinds: Kind[] = ["sessions", "setups", "emotions"];
+export const kinds: Kind[] = ["sessions", "setups", "emotions", "checklist"];
+/** The table behind each label list. */
+export const TABLE: Record<Kind, string> = {
+  sessions: "sessions",
+  setups: "setups",
+  emotions: "emotions",
+  checklist: "checklist_items",
+};
 export function checked<T>(response: {
   data: T | null;
   error: { message: string } | null;

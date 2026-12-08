@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { breakdown, inRange, monthsWithTrades, SMALL_SAMPLE } from "@/core/calc";
+import { breakdown, inRange, monthsWithTrades, processOutcome, SMALL_SAMPLE } from "@/core/calc";
 import type { Dimension } from "@/core/types";
 import { useJournal, useOnline } from "@/lib/offline/hooks";
 import { parsePeriod } from "@/lib/period";
 import { PageHeader, FirstSync } from "../PageHeader";
 import { PeriodNav } from "../PeriodNav";
 import { BreakdownCards } from "../BreakdownTable";
+import { ProcessTable } from "../ProcessTable";
 import { Icon } from "../Icons";
 
 const DIMENSIONS: [Dimension, string, string][] = [
@@ -18,13 +19,16 @@ const DIMENSIONS: [Dimension, string, string][] = [
   ["direction", "Direction", "directions"],
   ["weekday", "Weekday", "weekdays"],
   ["plan", "Plan", "plan ratings"],
+  ["tag", "Tag", "tags"],
 ];
+const PROCESS = "process";
 
 export function AnalyticsView() {
   const journal = useJournal();
   const online = useOnline();
   const params = useSearchParams();
   const p = params.get("p") ?? undefined;
+  const process = params.get("dim") === PROCESS;
   const dim = DIMENSIONS.find(([d]) => d === params.get("dim")) ?? DIMENSIONS[0];
   if (!journal?.loaded)
     return (
@@ -38,7 +42,7 @@ export function AnalyticsView() {
   const period = parsePeriod(p, months);
   const trades = inRange(all, period.from, period.to);
   const rows = breakdown(trades, dim[0], threshold);
-  const query = (d: Dimension) => `/analytics?p=${period.key}&dim=${d}`;
+  const query = (d: Dimension | typeof PROCESS) => `/analytics?p=${period.key}&dim=${d}`;
   return (
     <>
       <PageHeader title="Analytics" />
@@ -52,10 +56,13 @@ export function AnalyticsView() {
       </p>
       <nav className="tabs" aria-label="Breakdown">
         {DIMENSIONS.map(([d, title]) => (
-          <Link key={d} href={query(d)} aria-current={d === dim[0] ? "true" : undefined} scroll={false}>
+          <Link key={d} href={query(d)} aria-current={!process && d === dim[0] ? "true" : undefined} scroll={false}>
             {title}
           </Link>
         ))}
+        <Link href={query(PROCESS)} aria-current={process ? "true" : undefined} scroll={false}>
+          Process
+        </Link>
       </nav>
       {rows.length === 0 ? (
         <div className="empty">
@@ -70,6 +77,8 @@ export function AnalyticsView() {
             </Link>
           </div>
         </div>
+      ) : process ? (
+        <ProcessTable rows={processOutcome(trades, threshold)} range={{ from: period.from, to: period.to }} />
       ) : (
         <>
           <div className="cardHead">

@@ -21,6 +21,10 @@ const paths = {
   check: "M5 12l5 5 9-10",
   chevron: "M6 9l6 6 6-6",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+  moveUp: "M12 19V5M6 11l6-6 6 6",
+  moveDown: "M12 5v14M6 13l6 6 6-6",
+  review: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
+  zip: "M6 3h12v18H6zM11 3v2h2v2h-2v2h2v2h-2v4h2",
 };
 export type IconName = keyof typeof paths;
 export function Icon({ name, label }: { name: IconName; label?: string }) {

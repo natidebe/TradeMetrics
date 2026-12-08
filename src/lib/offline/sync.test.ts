@@ -1,9 +1,9 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { JournalDb, getMeta } from "./db";
-import { attachImage, localDeleteTrade, localSaveTrade, toEngine } from "./repo";
+import { attachImage, localDeleteTrade, localSaveReview, localSaveTrade, toEngine } from "./repo";
 import { BACKOFF, SyncError, pull, push, type Transport } from "./sync";
-import type { PullResult, PushRow } from "@/lib/schemas";
+import type { PullResult, PushRow, ReviewRow } from "@/lib/schemas";
 
 let n = 0;
 const fresh = () => new JournalDb("test-" + n++);
@@ -23,6 +23,7 @@ const USER = "11111111-1111-4111-8111-111111111111";
 /** A fake cloud: an upsert table keyed by id, with scripted failures. */
 function cloud(failures: (SyncError | null)[] = []) {
   const rows = new Map<string, PushRow & { updated_at: string }>();
+  const reviews = new Map<string, ReviewRow & { updated_at: string }>();
   const uploads: string[] = [];
   let user = USER;
   let calls = 0;
@@ -33,6 +34,12 @@ function cloud(failures: (SyncError | null)[] = []) {
       calls++;
       rows.set(row.id, { ...row, updated_at: new Date(2026, 7, 3, 12, 0, calls).toISOString() });
     },
+    async pushReview(row) {
+      const fail = failures.shift();
+      if (fail) throw fail;
+      calls++;
+      reviews.set(row.id, { ...row, updated_at: new Date(2026, 7, 3, 12, 0, calls).toISOString() });
+    },
     async pull(since): Promise<PullResult> {
       const trades = [...rows.values()]
         .filter((r) => !since || r.updated_at >= since)
@@ -40,6 +47,8 @@ function cloud(failures: (SyncError | null)[] = []) {
       return {
         user: { id: user, email: "me@example.com" },
         threshold: 0.2,
+        tilt: { lossStreak: 2, dailyTrades: 3 },
+        reviews: [...reviews.values()],
         lookups: [],
         trades,
         cursor: trades.map((r) => r.updated_at).sort().at(-1) ?? since,
@@ -53,7 +62,7 @@ function cloud(failures: (SyncError | null)[] = []) {
       return path;
     },
   };
-  return { t, rows, uploads, switchUser: (id: string) => (user = id) };
+  return { t, rows, reviews, uploads, switchUser: (id: string) => (user = id) };
 }
 
 describe("local writes", () => {
@@ -215,5 +224,53 @@ describe("pull", () => {
     other.switchUser("22222222-2222-4222-8222-222222222222");
     await pull(store, other.t);
     expect(await store.trades.count()).toBe(0);
+  });
+});
+
+describe("reviews (Phase 4)", () => {
+  const week = { period: "week" as const, period_start: "2026-08-03", reflection: "Cut size after two losses.", actions: [{ text: "Stop after 2 losses", done: false }] };
+  it("keeps one review per period and syncs it once, even after a failed push", async () => {
+    const store = fresh();
+    const c = cloud([new SyncError("network", "offline")]);
+    const first = await localSaveReview(store, week);
+    const second = await localSaveReview(store, { ...week, reflection: "Edited." });
+    expect(second.id).toBe(first.id);
+    expect(await store.outbox.count()).toBe(1);
+    expect(await push(store, c.t, 0)).toBe("retry");
+    expect(await push(store, c.t, 10_000)).toBe("done");
+    expect(c.reviews.size).toBe(1);
+    expect(c.reviews.get(first.id)?.reflection).toBe("Edited.");
+    expect((await store.reviews.get(first.id))?.sync).toBe("synced");
+  });
+  it("restores reviews into an empty device and keeps pending local edits", async () => {
+    const store = fresh();
+    const c = cloud();
+    const saved = await localSaveReview(store, week);
+    await push(store, c.t);
+    const other = fresh();
+    await pull(other, c.t);
+    expect((await other.reviews.get(saved.id))?.actions).toEqual(week.actions);
+    await localSaveReview(other, { ...week, reflection: "Local, not pushed." });
+    await pull(other, c.t);
+    expect((await other.reviews.get(saved.id))?.reflection).toBe("Local, not pushed.");
+    expect(await getMeta(other, "tilt")).toEqual({ lossStreak: 2, dailyTrades: 3 });
+  });
+  it("rejects an invalid review before it reaches the outbox", async () => {
+    const store = fresh();
+    await expect(localSaveReview(store, { ...week, period_start: "not a date" })).rejects.toThrow();
+    expect(await store.outbox.count()).toBe(0);
+  });
+});
+
+describe("tags", () => {
+  it("validates, de-duplicates and pushes tags with the trade", async () => {
+    const store = fresh();
+    const c = cloud();
+    const row = await localSaveTrade(store, { ...input(), tags: ["A+", "news", "A+"] }, null);
+    expect(row.tags).toEqual(["A+", "news"]);
+    await push(store, c.t);
+    expect(c.rows.get(row.id)?.tags).toEqual(["A+", "news"]);
+    expect(toEngine([row], [])[0].tags).toEqual(["A+", "news"]);
+    await expect(localSaveTrade(store, { ...input(), tags: ["x".repeat(31)] }, null)).rejects.toThrow();
   });
 });

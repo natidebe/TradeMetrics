@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { breakdown } from "@/core/calc";
-import { changeLookup, saveThreshold, signOut } from "@/app/actions";
+import { changeLookup, reorderLookups, saveThreshold, saveTilt, signOut } from "@/app/actions";
 import { clearLocal, db, type LocalLookup, type LookupKind } from "@/lib/offline/db";
 import { syncNow } from "@/lib/offline/sync";
 import { useJournal, useOnline, useOutbox } from "@/lib/offline/hooks";
@@ -12,11 +12,13 @@ import { applyTheme, readTheme, THEMES, type Theme } from "@/lib/theme";
 import { PageHeader, FirstSync } from "../PageHeader";
 import { Icon } from "../Icons";
 import { SHELL_CACHE } from "../Worker";
+import { DownloadBackup } from "../Backup";
 
-const KINDS: [LookupKind, string, string, "setup" | "emotion" | "session"][] = [
+const KINDS: [LookupKind, string, string, "setup" | "emotion" | "session" | null][] = [
   ["setups", "Setups", "setup", "setup"],
   ["emotions", "Emotions", "emotion", "emotion"],
   ["sessions", "Sessions", "session", "session"],
+  ["checklist", "Checklist", "checklist item", null],
 ];
 
 /** Runs a server action, then refreshes the local copy so every screen sees the change. */
@@ -37,7 +39,18 @@ function Feedback({ state }: { state: Reply }) {
   );
 }
 
-function LabelRow({ item, kind, count }: { item: LocalLookup; kind: LookupKind; count: number }) {
+function LabelRow({
+  item,
+  kind,
+  count,
+  move,
+}: {
+  item: LocalLookup;
+  kind: LookupKind;
+  count: number | null;
+  move: (step: -1 | 1) => void | undefined;
+}) {
+  const max = kind === "checklist" ? 120 : 40;
   const [mode, setMode] = useState<"view" | "rename" | "archive">("view");
   const [state, run, pending] = useLookupAction();
   const form = (op: string, extra?: React.ReactNode) => (
@@ -63,7 +76,7 @@ function LabelRow({ item, kind, count }: { item: LocalLookup; kind: LookupKind; 
             "rename",
             <label className="field" style={{ flex: 1 }}>
               <span className="srOnly">New name for {item.name}</span>
-              <input name="name" defaultValue={item.name} maxLength={40} required autoFocus />
+              <input name="name" defaultValue={item.name} maxLength={max} required autoFocus />
             </label>,
           )}
           <button type="button" className="outline" onClick={() => setMode("view")}>
@@ -92,12 +105,20 @@ function LabelRow({ item, kind, count }: { item: LocalLookup; kind: LookupKind; 
     <li>
       <span className="name">
         {item.name}
-        <small className="mono">
-          {" "}
-          · {count} {count === 1 ? "trade" : "trades"}
-        </small>
+        {count !== null && (
+          <small className="mono">
+            {" "}
+            · {count} {count === 1 ? "trade" : "trades"}
+          </small>
+        )}
       </span>
       <Feedback state={state} />
+      <button type="button" className="iconButton" aria-label={`Move ${item.name} up`} onClick={() => move(-1)}>
+        <Icon name="moveUp" />
+      </button>
+      <button type="button" className="iconButton" aria-label={`Move ${item.name} down`} onClick={() => move(1)}>
+        <Icon name="moveDown" />
+      </button>
       <button type="button" className="iconButton" aria-label={`Rename ${item.name}`} onClick={() => setMode("rename")}>
         <Icon name="pencil" />
       </button>
@@ -113,9 +134,23 @@ function Labels({ lookups, counts }: { lookups: LocalLookup[]; counts: Record<st
   const [kind, title, single, dim] = tab;
   const [state, run, pending] = useLookupAction();
   const [restoreState, restore] = useLookupAction();
+  const [order, setOrder] = useState<Reply>({});
   const items = lookups.filter((l) => l.kind === kind);
   const active = items.filter((l) => !l.archived_at);
   const archived = items.filter((l) => l.archived_at);
+  async function move(index: number, step: -1 | 1) {
+    const target = index + step;
+    if (target < 0 || target >= active.length) return;
+    const ids = active.map((l) => l.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    // Show the new order at once; the cloud copy follows.
+    await db().transaction("rw", db().lookups, () =>
+      Promise.all(ids.map((id, i) => db().lookups.update(id, { sort_order: i + 1 }))),
+    );
+    const reply = await reorderLookups(kind, [...ids, ...archived.map((l) => l.id)]);
+    setOrder(reply);
+    await syncNow();
+  }
   return (
     <section className="card">
       <h2 style={{ marginBottom: 12 }}>Labels</h2>
@@ -127,17 +162,34 @@ function Labels({ lookups, counts }: { lookups: LocalLookup[]; counts: Record<st
         ))}
       </div>
       <ul className="labelRows" aria-label={title}>
-        {active.map((item) => (
-          <LabelRow key={item.id} item={item} kind={kind} count={counts[dim].get(item.name) ?? 0} />
+        {active.map((item, i) => (
+          <LabelRow
+            key={item.id}
+            item={item}
+            kind={kind}
+            count={dim ? (counts[dim].get(item.name) ?? 0) : null}
+            move={(step) => void move(i, step)}
+          />
         ))}
       </ul>
+      <Feedback state={order.error ? order : {}} />
+      {kind === "checklist" && (
+        <p className="muted" style={{ marginTop: 8 }}>
+          These questions appear at the top of Add trade. Ticks are a prompt only and are not saved.
+        </p>
+      )}
       {active.length === 0 && <p className="muted" style={{ padding: "12px 0" }}>No {title.toLowerCase()} yet. Add one below.</p>}
       <form className="inlineForm" action={run} style={{ marginTop: 14 }} key={kind}>
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="op" value="add" />
         <label className="field" style={{ flex: 1 }}>
           New {single}
-          <input name="name" required maxLength={40} placeholder={kind === "setups" ? "e.g. Liquidity sweep" : undefined} />
+          <input
+            name="name"
+            required
+            maxLength={kind === "checklist" ? 120 : 40}
+            placeholder={kind === "setups" ? "e.g. Liquidity sweep" : kind === "checklist" ? "e.g. Is the higher-timeframe bias clear?" : undefined}
+          />
         </label>
         <button disabled={pending}>{pending ? "Adding…" : "Add"}</button>
       </form>
@@ -202,6 +254,36 @@ function Threshold({ value }: { value: number }) {
         Above {signed(value)} is a Win, below {signed(-value)} is a Loss. Anything in between, including exactly{" "}
         {signed(value)} and {signed(-value)}, is Breakeven.
       </p>
+      <Feedback state={state} />
+    </section>
+  );
+}
+
+function Tilt({ limits }: { limits: { lossStreak: number; dailyTrades: number } }) {
+  const [state, run, pending] = useActionState(async (prev: Reply, data: FormData) => {
+    const reply = await saveTilt(prev, data);
+    if (!reply.error) await syncNow();
+    return reply;
+  }, {});
+  return (
+    <section className="card">
+      <h2 style={{ marginBottom: 4 }}>Tilt warnings</h2>
+      <p className="muted" style={{ marginBottom: 12 }}>
+        Shown on Add trade as advice. They never stop you saving. 0 turns a warning off.
+      </p>
+      <form action={run} className="inlineForm" style={{ flexWrap: "wrap" }} key={limits.lossStreak + ":" + limits.dailyTrades}>
+        <label className="field" style={{ display: "grid", gap: 6 }}>
+          Losses in a row
+          <input className="mono" name="lossStreak" type="number" min={0} max={20} defaultValue={limits.lossStreak} style={{ width: 120 }} required />
+        </label>
+        <label className="field" style={{ display: "grid", gap: 6 }}>
+          Warn from trade number (per day)
+          <input className="mono" name="dailyTrades" type="number" min={0} max={50} defaultValue={limits.dailyTrades} style={{ width: 120 }} required />
+        </label>
+        <button className="outline" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </button>
+      </form>
       <Feedback state={state} />
     </section>
   );
@@ -314,9 +396,10 @@ export function SettingsView() {
     <>
       <PageHeader title="Settings" />
       <div className="stack">
-        {!online && <p className="warnBox">You are offline. Label and threshold changes need a connection.</p>}
+        {!online && <p className="warnBox">You are offline. Label, rule and warning changes need a connection.</p>}
         <Labels lookups={journal.lookups} counts={counts} />
         <Threshold value={journal.threshold} />
+        <Tilt limits={journal.tilt} />
         <Appearance />
         <section className="card">
           <h2 style={{ marginBottom: 4 }}>Journal data</h2>
@@ -325,8 +408,8 @@ export function SettingsView() {
               <Icon name="upload" />
             </span>
             <span>
-              <b>Import from Excel</b>
-              <small>Pick .xlsx, preview, then import</small>
+              <b>Import or restore</b>
+              <small>Excel workbook, or a ZIP backup</small>
             </span>
             <Icon name="right" />
           </Link>
@@ -340,6 +423,7 @@ export function SettingsView() {
             </span>
             <Icon name="right" />
           </a>
+          <DownloadBackup />
         </section>
         <Account email={journal.email} />
       </div>

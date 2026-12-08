@@ -1,6 +1,6 @@
 // One-way sync: device -> cloud through the outbox, plus a pull of rows changed
 // since the stored cursor. Every push is an upsert on id, so retries never duplicate.
-import { pullResult, type PullResult, type PushRow } from "@/lib/schemas";
+import { pullResult, type PullResult, type PushRow, type ReviewRow } from "@/lib/schemas";
 import { clearLocal, db, getMeta, setMeta, type JournalDb, type LocalTrade, type Slot } from "./db";
 
 export class SyncError extends Error {
@@ -15,6 +15,7 @@ export class SyncError extends Error {
 export type Transport = {
   pull(since: string | null): Promise<PullResult>;
   push(row: PushRow): Promise<void>;
+  pushReview(row: ReviewRow): Promise<void>;
   upload(tradeId: string, slot: Slot, blob: Blob): Promise<string>;
 };
 
@@ -34,6 +35,7 @@ function toPushRow(t: LocalTrade): PushRow {
     emotion_id: t.emotion_id,
     plan_followed: t.plan_followed,
     note: t.note,
+    tags: t.tags ?? [],
     created_at: t.created_at,
     deleted_at: t.deleted_at,
   };
@@ -53,7 +55,21 @@ export async function push(store: JournalDb, t: Transport, now = Date.now()) {
       continue;
     }
     try {
-      if (op.kind === "trade") {
+      if (op.kind === "review") {
+        const review = await store.reviews.get(op.tradeId);
+        if (!review) {
+          await store.outbox.delete(seq);
+          continue;
+        }
+        const { id, period, period_start, reflection, actions } = review;
+        await t.pushReview({ id, period, period_start, reflection, actions });
+        await store.transaction("rw", store.reviews, store.outbox, async () => {
+          const current = await store.reviews.get(op.tradeId);
+          if (current?.rev !== review.rev) return;
+          await store.reviews.update(op.tradeId, { sync: "synced", error: undefined });
+          await store.outbox.delete(seq);
+        });
+      } else if (op.kind === "trade") {
         const row = await store.trades.get(op.tradeId);
         if (!row) {
           await store.outbox.delete(seq);
@@ -89,6 +105,8 @@ export async function push(store: JournalDb, t: Transport, now = Date.now()) {
         await store.outbox.update(seq, { failed: true, error: error.message });
         if (op.kind === "trade")
           await store.trades.update(op.tradeId, { sync: "failed", error: error.message });
+        if (op.kind === "review")
+          await store.reviews.update(op.tradeId, { sync: "failed", error: error.message });
         continue;
       }
       const attempts = op.attempts + 1;
@@ -114,7 +132,7 @@ export async function pull(store: JournalDb, t: Transport) {
     await clearLocal(store);
     res = await t.pull(null);
   }
-  await store.transaction("rw", store.trades, store.lookups, store.meta, async () => {
+  await store.transaction("rw", [store.trades, store.lookups, store.reviews, store.meta], async () => {
     await store.lookups.clear();
     await store.lookups.bulkPut(res.lookups);
     for (const row of res.trades) {
@@ -122,18 +140,25 @@ export async function pull(store: JournalDb, t: Transport) {
       if (local && local.sync !== "synced") continue;
       await store.trades.put({ ...row, sync: "synced", rev: local?.rev ?? 0 });
     }
+    for (const row of res.reviews) {
+      const local = await store.reviews.get(row.id);
+      if (local && local.sync !== "synced") continue;
+      await store.reviews.put({ ...row, sync: "synced", rev: local?.rev ?? 0 });
+    }
     await setMeta(store, "userId", res.user.id);
     await setMeta(store, "email", res.user.email);
     await setMeta(store, "threshold", res.threshold);
+    await setMeta(store, "tilt", res.tilt);
     if (res.cursor) await setMeta(store, "cursor", res.cursor);
   });
 }
 
 /** Lets failed operations run again, then syncs. */
 export async function retryFailed(store: JournalDb = db()) {
-  await store.transaction("rw", store.trades, store.outbox, async () => {
+  await store.transaction("rw", [store.trades, store.reviews, store.outbox], async () => {
     await store.outbox.toCollection().modify({ failed: false, nextAt: 0, attempts: 0, error: undefined });
     await store.trades.where("sync").equals("failed").modify({ sync: "pending", error: undefined });
+    await store.reviews.filter((r) => r.sync === "failed").modify({ sync: "pending", error: undefined });
   });
   return syncNow(store);
 }
@@ -165,6 +190,13 @@ export const http: Transport = {
   },
   async push(row) {
     await request("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    });
+  },
+  async pushReview(row) {
+    await request("/api/reviews", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(row),

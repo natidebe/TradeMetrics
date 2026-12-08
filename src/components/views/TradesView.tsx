@@ -24,6 +24,7 @@ const LABELS: Record<Key, string> = {
   result: "Result",
   plan: "Plan",
   weekday: "Weekday",
+  tag: "Tag",
 };
 const SHOWN: Record<string, string> = {
   long: "Long",
@@ -88,6 +89,10 @@ export function TradesView() {
     else groups.push([t.date, [t]]);
   }
   const sync = new Map(journal.rows.map((r) => [r.id, r.sync]));
+  const tagOptions: [string, string][] = [
+    ...[...new Set(trades.flatMap((t) => t.tags))].sort().map((t): [string, string] => [t, t]),
+    [NONE, "No tags"],
+  ];
   const names = (kind: "sessions" | "setups" | "emotions"): [string, string][] => [
     ...lookups
       .filter((l) => l.kind === kind)
@@ -153,6 +158,7 @@ export function TradesView() {
               value={rest.weekday}
               options={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => [d, d])}
             />
+            <Choice name="tag" label="Tag" value={rest.tag} options={tagOptions} />
           </div>
           <div className="actions">
             <button>Apply filters</button>

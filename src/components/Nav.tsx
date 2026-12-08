@@ -8,6 +8,7 @@ const LINKS: [string, string, IconName][] = [
   ["/", "Dashboard", "dashboard"],
   ["/trades", "Trades", "trades"],
   ["/analytics", "Analytics", "analytics"],
+  ["/review", "Review", "review"],
   ["/settings", "Settings", "settings"],
 ];
 

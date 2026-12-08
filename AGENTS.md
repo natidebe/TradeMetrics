@@ -728,5 +728,21 @@ All metrics come from `src/core/calc.ts` (types in `src/core/types.ts`, fixture 
 - **Visual design:** follows `TradeMetrics UI.pdf`. Tokens are in `src/app/globals.css`.
 - **Settings:** now also renames and restores labels and edits the win/loss threshold.
 - **Theme:** light is the default (the user's choice, replacing Section 2's follow-the-system rule). Settings, Appearance offers Light, Dark or System; it is stored in `localStorage` and applied before first paint by `themeScript` in `src/lib/theme.ts`.
-- **Label reordering** is not built yet.
+
+## Phase 4 implementation notes
+
+- **Migration:** `supabase/migrations/0003_discipline.sql` adds `trades.tags`, the `tilt_*` columns on `profiles`, and the `checklist_items` and `reviews` tables. Every table keeps the one `own_rows` RLS policy.
+- **Engine:**
+  - `Trade.tags`, a `tag` breakdown dimension (a trade counts under each of its tags) and `processOutcome()` are in `src/core/calc.ts`.
+  - The warning rules are in `src/core/warnings.ts`, which takes today's date as an argument. Tilt warnings apply only when adding a trade; the future-date and large-result checks also apply when editing. They are advisory and never block saving.
+- **Reviews:**
+  - Stored in the Dexie `reviews` store (schema version 2) and pushed through the outbox as `kind: "review"` to `POST /api/reviews`, an upsert on id.
+  - `GET /api/sync` returns all reviews every time, since there are few, plus the tilt limits.
+  - A period has at most one review.
+- **Checklist items:** a fourth label list (`kind: "checklist"`, table `checklist_items`). Ticks on Add trade are a prompt only and are not stored.
+- **Reordering:** up and down buttons call `reorderLookups`, which rewrites `sort_order`. New labels go to the end of their list.
+- **ZIP backup:**
+  - Built and read in the browser by `src/lib/backup.ts` and `src/lib/zip.ts`. The ZIP reader and writer are written by hand (no library, rule 6). The writer stores files uncompressed; the reader also handles deflate.
+  - Restore runs `restoreLabels` (a server action that creates missing labels and applies the backup's settings), then `src/lib/offline/restore.ts`. Restore keeps trade ids and skips duplicates, so it is idempotent.
+- **Navigation:** Review is a fifth tab. This is a deviation from the four tabs in Section 2, because reviews are a primary screen in Phase 4.
 
