@@ -4,7 +4,11 @@ import { retryFailed } from "@/lib/offline/sync";
 
 function time(iso: string) {
   const d = new Date(iso);
-  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  return (
+    String(d.getHours()).padStart(2, "0") +
+    ":" +
+    String(d.getMinutes()).padStart(2, "0")
+  );
 }
 
 /** Synced (time) · Syncing · Offline · N pending · Failed · Retry. */
@@ -20,7 +24,11 @@ export function SyncPill() {
     );
   if (outbox.failed > 0 || status.phase === "error")
     return (
-      <span className="pill failed" role="status" title={outbox.reason ?? status.message ?? undefined}>
+      <span
+        className="pill failed"
+        role="status"
+        title={outbox.reason ?? status.message ?? undefined}
+      >
         Failed ·{" "}
         <button type="button" onClick={() => void retryFailed()}>
           Retry
@@ -41,7 +49,34 @@ export function SyncPill() {
     );
   return (
     <span className="pill" role="status">
-      {status.lastSynced ? "Synced " + time(status.lastSynced) : "Not synced yet"}
+      {status.lastSynced
+        ? "Synced " + time(status.lastSynced)
+        : "Not synced yet"}
     </span>
+  );
+}
+
+/** The reason sync failed, visible on every screen (the pill only has room for "Failed"). */
+export function SyncProblem() {
+  const status = useSyncStatus();
+  const outbox = useOutbox();
+  if (outbox.failed === 0 && status.phase !== "error") return null;
+  const reason =
+    outbox.reason ??
+    status.message ??
+    "Some changes could not be saved to the cloud.";
+  return (
+    <div className="warnBox syncProblem" role="alert">
+      <p>
+        <b>Not synced.</b> {reason} Your trades are safe on this device.
+      </p>
+      <button
+        type="button"
+        className="outline"
+        onClick={() => void retryFailed()}
+      >
+        Retry
+      </button>
+    </div>
   );
 }

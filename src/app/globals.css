@@ -1540,6 +1540,18 @@ button.menuRow:hover:not(:disabled) {
   margin-top: 18px;
 }
 
+.syncProblem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+.syncProblem p {
+  flex: 1 1 240px;
+  margin: 0;
+}
 /* Hidden until focused with the keyboard. */
 .skipLink {
   position: fixed;

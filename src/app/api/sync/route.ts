@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { journal } from "@/lib/supabase/server";
-import { kinds, TABLE } from "@/lib/data";
+import { kinds, MIGRATION_NEEDED, schemaMissing, TABLE } from "@/lib/data";
 import { pushRow, serverReview, serverTrade } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       if (since.success)
         query = query.gte("updated_at", new Date(Date.parse(since.data) - 60_000).toISOString());
       const res = await query.order("updated_at").order("id").range(offset, offset + 999);
-      if (res.error) throw new Error(res.error.message);
+      if (res.error) throw res.error;
       trades.push(...res.data);
       if (res.data.length < 1000) break;
     }
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       await Promise.all(
         kinds.map(async (kind) => {
           const res = await db.from(TABLE[kind]).select("id,name,sort_order,archived_at");
-          if (res.error) throw new Error(res.error.message);
+          if (res.error) throw res.error;
           return res.data.map((row) => ({ ...row, kind }));
         }),
       )
@@ -47,9 +47,9 @@ export async function GET(request: Request) {
       .from("profiles")
       .select("win_threshold_pct,tilt_loss_streak,tilt_daily_trades")
       .single();
-    if (profile.error) throw new Error(profile.error.message);
+    if (profile.error) throw profile.error;
     const reviews = await db.from("reviews").select("id,period,period_start,reflection,actions,updated_at");
-    if (reviews.error) throw new Error(reviews.error.message);
+    if (reviews.error) throw reviews.error;
     const rows = serverTrade.array().parse(trades);
     return Response.json(
       {
@@ -63,7 +63,8 @@ export async function GET(request: Request) {
       },
       { headers },
     );
-  } catch {
+  } catch (e) {
+    if (schemaMissing(e)) return fail(503, MIGRATION_NEEDED);
     return fail(503, "Sync is unavailable. Try again shortly.");
   }
 }
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
     );
   const res = await session.db.from("trades").upsert(parsed.data, { onConflict: "id" });
   if (!res.error) return Response.json({ ok: true }, { headers });
+  if (schemaMissing(res.error)) return fail(503, MIGRATION_NEEDED);
   // 23xxx are constraint violations (bad label reference, check failed):
   // retrying will not help, so report them as invalid.
   if (res.error.code?.startsWith("23") || res.error.code === "42501")
