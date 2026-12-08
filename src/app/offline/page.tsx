@@ -1,3 +1,4 @@
+export const metadata = { title: "Offline" };
 export default function Offline() {
   return (
     <main className="login">

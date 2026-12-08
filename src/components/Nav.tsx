@@ -41,8 +41,8 @@ export default function Nav() {
         </div>
       </nav>
       {!onForm && (
-        <Link className="fab" href="/trades/new">
-          <Icon name="plus" /> Add trade
+        <Link className="fab" href="/trades/new" aria-label="Add trade">
+          <Icon name="plus" /> <span className="fabText">Add trade</span>
         </Link>
       )}
     </>

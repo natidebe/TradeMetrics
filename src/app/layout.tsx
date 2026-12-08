@@ -8,7 +8,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swa
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "TradeMetrics",
+  title: { default: "TradeMetrics", template: "%s – TradeMetrics" },
   description: "Personal trading journal",
   icons: { icon: "/icons/192.png", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "TradeMetrics", statusBarStyle: "default" },

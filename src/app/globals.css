@@ -91,7 +91,7 @@ a {
   font-variant-numeric: tabular-nums;
 }
 .label {
-  font: 500 11px/1.3 var(--mono);
+  font: 500 12px/1.3 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -364,6 +364,33 @@ textarea:focus {
   font-weight: 700;
   font-size: 17px;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+}
+/* Phones: a round button covers less of the page. It hides while a field
+   is being typed in, so it never sits over the text being written. */
+@media (max-width: 767px) {
+  .fab {
+    width: 56px;
+    min-height: 56px;
+    padding: 0;
+    justify-content: center;
+  }
+  .fab .fabText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+body:has(input:not([type="radio"], [type="checkbox"], [type="file"]):focus, textarea:focus) .fab {
+  display: none;
+}
+.ddNote {
+  display: block;
+  font: 400 12px var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
 }
 
 /* ---- Sync pill ---- */
@@ -1064,10 +1091,28 @@ table.data tbody tr:last-child > * {
   color: var(--muted);
   margin-bottom: 12px;
 }
+.aboutNote {
+  display: block;
+  padding: 0 14px;
+}
+.aboutNote summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.aboutNote p {
+  margin: 0 0 12px;
+}
 .tabs {
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  /* Fade the right edge so it reads as "more to scroll"; the padding lets the
+     last tab scroll clear of the fade. */
+  padding-right: 32px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   scrollbar-width: none;
   border-bottom: 1px solid var(--line);
   margin-bottom: 12px;

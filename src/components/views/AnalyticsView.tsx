@@ -5,21 +5,22 @@ import { breakdown, inRange, monthsWithTrades, processOutcome, SMALL_SAMPLE } fr
 import type { Dimension } from "@/core/types";
 import { useJournal, useOnline } from "@/lib/offline/hooks";
 import { parsePeriod } from "@/lib/period";
+import { plural } from "@/lib/format";
 import { PageHeader, FirstSync } from "../PageHeader";
 import { PeriodNav } from "../PeriodNav";
 import { BreakdownCards } from "../BreakdownTable";
 import { ProcessTable } from "../ProcessTable";
 import { Icon } from "../Icons";
 
-const DIMENSIONS: [Dimension, string, string][] = [
-  ["session", "Session", "sessions"],
-  ["setup", "Setup", "setups"],
-  ["emotion", "Emotion", "emotions"],
-  ["symbol", "Symbol", "symbols"],
-  ["direction", "Direction", "directions"],
-  ["weekday", "Weekday", "weekdays"],
-  ["plan", "Plan", "plan ratings"],
-  ["tag", "Tag", "tags"],
+const DIMENSIONS: [Dimension, string, string, string][] = [
+  ["session", "Session", "session", "sessions"],
+  ["setup", "Setup", "setup", "setups"],
+  ["emotion", "Emotion", "emotion", "emotions"],
+  ["symbol", "Symbol", "symbol", "symbols"],
+  ["direction", "Direction", "direction", "directions"],
+  ["weekday", "Weekday", "weekday", "weekdays"],
+  ["plan", "Plan", "plan rating", "plan ratings"],
+  ["tag", "Tag", "tag", "tags"],
 ];
 const PROCESS = "process";
 
@@ -47,13 +48,16 @@ export function AnalyticsView() {
     <>
       <PageHeader title="Analytics" />
       {all.length > 0 && <PeriodNav period={period} months={months} path={"/analytics"} />}
-      <p className="note">
-        <Icon name="info" />
-        <span>
+      <details className="note aboutNote">
+        <summary>
+          <Icon name="info" />
+          <span>About these numbers</span>
+        </summary>
+        <p>
           Descriptive statistics from your log. They show what happened, not what caused it. Rows with fewer than{" "}
           {SMALL_SAMPLE} trades are marked small sample.
-        </span>
-      </p>
+        </p>
+      </details>
       <nav className="tabs" aria-label="Breakdown">
         {DIMENSIONS.map(([d, title]) => (
           <Link key={d} href={query(d)} aria-current={!process && d === dim[0] ? "true" : undefined} scroll={false}>
@@ -83,7 +87,7 @@ export function AnalyticsView() {
         <>
           <div className="cardHead">
             <small>
-              {rows.length} {dim[2]} · {trades.length} trades
+              {plural(rows.length, dim[2], dim[3])} · {plural(trades.length, "trade")}
             </small>
             <small>Sorted by net</small>
           </div>

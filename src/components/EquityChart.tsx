@@ -13,7 +13,7 @@ import {
 } from "recharts";
 import type { EquityPoint, Mode } from "@/core/types";
 import { thinEquity } from "@/core/calc";
-import { signed, shortDate } from "@/lib/format";
+import { drawdown, signed, shortDate } from "@/lib/format";
 
 type Series = { points: EquityPoint[]; maxDrawdown: number };
 const day = (date: string) => shortDate(date).slice(4);
@@ -35,11 +35,18 @@ export function EquityChart({ additive, compounded }: Record<Mode, Series>) {
   const [mode, setMode] = useState<Mode>("additive");
   const [table, setTable] = useState(false);
   const { points, maxDrawdown } = mode === "additive" ? additive : compounded;
-  if (!points.length)
+  if (points.length < 2)
     return (
-      <p className="muted">
-        No trades in this period. Add a trade to start your equity curve.
-      </p>
+      <>
+        <div className="cardHead">
+          <h2>Equity &amp; drawdown</h2>
+        </div>
+        <p className="muted">
+          {points.length
+            ? `One trade so far (${signed(points[0].pct)}). The equity curve appears after 2 trades.`
+            : "No trades in this period. Add a trade to start your equity curve."}
+        </p>
+      </>
     );
   const first = points[0];
   const last = points[points.length - 1];
@@ -129,7 +136,7 @@ export function EquityChart({ additive, compounded }: Record<Mode, Series>) {
           {signed(first.cum)} ({day(first.date)}) to {signed(last.cum)} (
           {day(last.date)}).{" "}
           {deepest && maxDrawdown > 0
-            ? `Deepest drawdown ${signed(-maxDrawdown)} on ${day(deepest.date)}. `
+            ? `Deepest drawdown ${drawdown(maxDrawdown)} on ${day(deepest.date)}. `
             : "No drawdown. "}
           <span className="inlineLink">View as table</span>
         </summary>
@@ -156,7 +163,7 @@ export function EquityChart({ additive, compounded }: Record<Mode, Series>) {
                     <td>{p.symbol}</td>
                     <td>{signed(p.pct)}</td>
                     <td>{signed(p.cum)}</td>
-                    <td>{signed(-p.drawdown)}</td>
+                    <td>{drawdown(p.drawdown)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,5 +1,6 @@
 import { ActionForm } from "@/components/Forms";
 import { signIn } from "@/app/actions";
+export const metadata = { title: "Sign in" };
 export default function Login() {
   return (
     <main className="login">

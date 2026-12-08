@@ -59,7 +59,8 @@ test("filters the trades list from the URL", async () => {
 });
 
 async function addTrade(symbol: string, result: string) {
-  await page.getByLabel("Symbol").fill(symbol);
+  await page.locator("#symbol").fill(symbol);
+  await page.getByRole("radio", { name: "Long" }).check();
   await page.locator("#result").fill(result);
   await page.getByRole("button", { name: "Save trade" }).click();
   await expect(page).toHaveURL(/\/trades$/);

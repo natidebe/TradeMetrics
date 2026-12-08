@@ -113,16 +113,16 @@ function LabelRow({
         )}
       </span>
       <Feedback state={state} />
-      <button type="button" className="iconButton" aria-label={`Move ${item.name} up`} onClick={() => move(-1)}>
+      <button type="button" className="iconButton" title="Move up" aria-label={`Move ${item.name} up`} onClick={() => move(-1)}>
         <Icon name="moveUp" />
       </button>
-      <button type="button" className="iconButton" aria-label={`Move ${item.name} down`} onClick={() => move(1)}>
+      <button type="button" className="iconButton" title="Move down" aria-label={`Move ${item.name} down`} onClick={() => move(1)}>
         <Icon name="moveDown" />
       </button>
-      <button type="button" className="iconButton" aria-label={`Rename ${item.name}`} onClick={() => setMode("rename")}>
+      <button type="button" className="iconButton" title="Rename" aria-label={`Rename ${item.name}`} onClick={() => setMode("rename")}>
         <Icon name="pencil" />
       </button>
-      <button type="button" className="iconButton" aria-label={`Archive ${item.name}`} onClick={() => setMode("archive")}>
+      <button type="button" className="iconButton" title="Archive (keeps it on old trades)" aria-label={`Archive ${item.name}`} onClick={() => setMode("archive")}>
         <Icon name="archive" />
       </button>
     </li>
@@ -207,7 +207,7 @@ function Labels({ lookups, counts }: { lookups: LocalLookup[]; counts: Record<st
                   <input type="hidden" name="kind" value={kind} />
                   <input type="hidden" name="id" value={item.id} />
                   <input type="hidden" name="op" value="restore" />
-                  <button className="iconButton" aria-label={`Restore ${item.name}`}>
+                  <button className="iconButton" title="Restore" aria-label={`Restore ${item.name}`}>
                     <Icon name="restore" />
                   </button>
                 </form>

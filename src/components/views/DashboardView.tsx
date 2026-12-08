@@ -10,13 +10,16 @@ import {
   kpis,
   monthsWithTrades,
   periodTotals,
+  SMALL_SAMPLE,
   sortTrades,
 } from "@/core/calc";
 import { useJournal, useOnline } from "@/lib/offline/hooks";
 import { parsePeriod } from "@/lib/period";
 import {
+  drawdown,
   monthName,
   percent,
+  plural,
   ratio,
   shortDate,
   signed,
@@ -84,16 +87,20 @@ export function DashboardView() {
   );
   const sync = new Map(journal.rows.map((r) => [r.id, r.sync]));
   const recent = sortTrades(trades).slice(-5).reverse();
-  const tiles: [string, string, number | null][] = [
+  // A dash alone does not say why a figure is missing.
+  const noLosses = k.losses === 0 ? "no losses yet" : undefined;
+  const pfNote = k.profitFactor === null ? "n/a, no losses yet" : undefined;
+  const tiles: [string, string, number | null, string?][] = [
     ["Total trades", String(k.trades), null],
     ["Win % · day", percent(k.dayWinRate), null],
     ["Days traded", String(k.daysTraded), null],
-    ["Avg win", signed(k.avgWin), k.avgWin],
-    ["Avg loss", signed(k.avgLoss), k.avgLoss],
-    ["Max drawdown", signed(-k.maxDrawdown), -k.maxDrawdown],
+    ["Avg win", signed(k.avgWin), k.avgWin, k.wins === 0 ? "no wins yet" : undefined],
+    ["Avg loss", signed(k.avgLoss), k.avgLoss, noLosses],
+    ["Max drawdown", drawdown(k.maxDrawdown), -k.maxDrawdown],
     ["Win streak", String(k.maxWinStreak), null],
     ["Loss streak", String(k.maxLossStreak), null],
   ];
+  const small = k.trades > 0 && k.trades < SMALL_SAMPLE;
   return (
     <>
       <PageHeader title="Dashboard" />
@@ -117,15 +124,22 @@ export function DashboardView() {
       {/* Phone: hero number and key rows */}
       <section className="heroBlock" aria-label="Net return">
         <div className="heroTop label">
-          <span>01 · Net return</span>
+          <span>Net return</span>
           <span>{period.label}</span>
         </div>
         <strong className={"heroNum " + tone(k.net)}>{signed(k.net)}</strong>
         <div className="tagRow">
-          <span className="tag lime">{k.trades} trades</span>
-          <span className="tag">{k.daysTraded} days traded</span>
+          <span className="tag lime">{plural(k.wins, "win")}</span>
+          <span className="tag">{plural(k.losses, "loss", "losses")}</span>
+          <span className="tag">{k.breakevens} BE</span>
         </div>
       </section>
+      {small && (
+        <p className="note">
+          Small sample: {plural(k.trades, "trade")}. Rates and ratios settle
+          as you log more; under {SMALL_SAMPLE} trades they can swing widely.
+        </p>
+      )}
       <dl className="keyRows">
         <div>
           <dt className="label">Win % · trade</dt>
@@ -133,7 +147,10 @@ export function DashboardView() {
         </div>
         <div>
           <dt className="label">Profit factor</dt>
-          <dd>{ratio(k.profitFactor)}</dd>
+          <dd>
+            {ratio(k.profitFactor)}
+            {pfNote && <small className="ddNote">{pfNote}</small>}
+          </dd>
         </div>
         <div>
           <dt className="label">Expectancy</dt>
@@ -147,7 +164,7 @@ export function DashboardView() {
           <dt className="label">Net return</dt>
           <dd>{signed(k.net)}</dd>
           <small>
-            {k.trades} trades · {k.daysTraded} days
+            {plural(k.trades, "trade")} · {plural(k.daysTraded, "day")}
           </small>
         </div>
         <div className="card">
@@ -160,7 +177,7 @@ export function DashboardView() {
         <div className="card">
           <dt className="label">Profit factor</dt>
           <dd>{ratio(k.profitFactor)}</dd>
-          <small>Gross win ÷ gross loss</small>
+          <small>{pfNote ?? "Gross win ÷ gross loss"}</small>
         </div>
         <div className="card">
           <dt className="label">Expectancy</dt>
@@ -170,10 +187,13 @@ export function DashboardView() {
       </dl>
 
       <dl className="tiles">
-        {tiles.map(([title, value, sign]) => (
+        {tiles.map(([title, value, sign, note]) => (
           <div key={title} className="tile">
             <dt className="label">{title}</dt>
-            <dd className={sign === null ? undefined : tone(sign)}>{value}</dd>
+            <dd className={sign === null ? undefined : tone(sign)}>
+              {value}
+              {note && <small className="ddNote">{note}</small>}
+            </dd>
           </div>
         ))}
         <div className="tile">

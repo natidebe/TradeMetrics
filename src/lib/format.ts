@@ -34,3 +34,11 @@ export function deviceDate() {
     String(now.getDate()).padStart(2, "0"),
   ].join("-");
 }
+/** 1 trade, 2 trades. Pass the plural when it is not the singular plus "s". */
+export function plural(n: number, one: string, many = one + "s") {
+  return `${n} ${n === 1 ? one : many}`;
+}
+/** A drawdown as a fall: 0.00% when there is none, else -1.10%. */
+export function drawdown(n: number) {
+  return n === 0 ? "0.00%" : signed(-n);
+}

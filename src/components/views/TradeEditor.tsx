@@ -329,9 +329,12 @@ function Form({
           </ul>
         </details>
       )}
-      <label className="field">
-        Symbol <span className="hint">· required</span>
+      <div className="field">
+        <label htmlFor="symbol">
+          Symbol <span className="hint">· required</span>
+        </label>
         <input
+          id="symbol"
           className="symbolInput"
           name="symbol"
           required
@@ -341,7 +344,7 @@ function Form({
           value={symbol}
           onChange={(e) => setSymbol(e.target.value.toUpperCase())}
         />
-      </label>
+      </div>
       {recentSymbols.length > 0 && (
         <div
           className="chipGroup scrollX"
@@ -371,7 +374,8 @@ function Form({
                 type="radio"
                 name="direction"
                 value={d}
-                defaultChecked={(trade?.direction ?? "long") === d}
+                required
+                defaultChecked={trade?.direction === d}
               />
               <Icon name={d === "long" ? "up" : "down"} />
               {d === "long" ? "Long" : "Short"}
@@ -419,8 +423,8 @@ function Form({
           )}
         </div>
         <small style={{ display: "block", marginTop: 6 }}>
-          Win above {signed(threshold)} · Loss below {signed(-threshold)} · in
-          between, including the limits, is Breakeven
+          Win &gt; {signed(threshold)} · Loss &lt; {signed(-threshold)} · else
+          Breakeven
         </small>
       </div>
 
@@ -521,27 +525,35 @@ function Form({
         )}
       </div>
 
-      <label className="field">
-        Date <span className="hint">· {trade ? "trade day" : "today"}</span>
+      <div className="field">
+        <label htmlFor="date">
+          Date <span className="hint">· {trade ? "trade day" : "today"}</span>
+        </label>
         <input
+          id="date"
           className="mono"
           type="date"
           required
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
-      </label>
+      </div>
 
-      <label className="field">
-        Note <span className="hint">· optional</span>
+      <div className="field">
+        <label htmlFor="note">
+          Note <span className="hint">· optional</span>
+        </label>
         <textarea
+          id="note"
           maxLength={4000}
           value={note}
           placeholder="What did you see? What would you repeat?"
           onChange={(e) => setNote(e.target.value)}
         />
-        <span className="counter">{note.length} / 4000</span>
-      </label>
+        <span className="counter" aria-hidden="true">
+          {note.length} / 4000
+        </span>
+      </div>
 
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend>
@@ -641,7 +653,7 @@ function Form({
             disabled={busy}
             onClick={(e) => {
               const form = e.currentTarget.form;
-              if (form) void save(form, true);
+              if (form?.reportValidity()) void save(form, true);
             }}
           >
             Save + new
