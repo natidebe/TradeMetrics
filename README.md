@@ -6,6 +6,7 @@ TradeMetrics is an installable, mobile-first personal trading journal that works
 - **Phase 2:** the calculation engine (`src/core/calc.ts`), dashboard with a period selector (`?p=2026-08`, `?p=2026`, `?p=all`), equity and drawdown chart, calendar, Analytics with seven breakdowns, and the full trade filter set.
 - **Phase 3:** every screen reads a copy of the journal stored on the device (IndexedDB via Dexie). Trades are written to the device first and pushed through an outbox, so adding a trade works with no signal. Screenshots are compressed in the browser and uploaded when online. A Serwist service worker keeps the app shell available offline.
 - **Phase 4:** tags, a pre-trade checklist, advisory tilt warnings (losses in a row, trades per day; limits in Settings), a process-versus-outcome table, weekly and monthly reviews with reflections and action items (stored on the device and synced), label reordering, and a ZIP backup (JSON, CSV and screenshots) that restores into an empty journal.
+- **Phase 5:** Playwright end-to-end tests, an automated database security test that runs the real migrations, colour-contrast and keyboard checks, friendly error pages, a 5,000-trade performance check and a GitHub Actions workflow.
 - **Design:** the UI follows `TradeMetrics UI.pdf` (Geist and Geist Mono, ink and lime design system).
 
 ## Set up the journal
@@ -23,9 +24,16 @@ TradeMetrics is an installable, mobile-first personal trading journal that works
 | --- | --- |
 | npm run dev | Start the development server |
 | npm run lint | Type-check the project |
-| npm test | Run the engine, import, period, filter and offline sync tests |
+| npm test | Unit tests (engine, warnings, import, sync, backup), the database security test, colour contrast and performance |
 | npm run build | Produce the optimized application |
 | npm start | Serve the production build and test the service worker |
+| npm run e2e | Playwright end-to-end tests against the production build (run `npm run build` first; once, `npx playwright install chromium`) |
+
+### Tests
+
+- **Database test** (`supabase/tests/rls.test.ts`, part of `npm test`): runs all three migrations twice on PostgreSQL compiled to WebAssembly (PGlite), with small stand-ins for Supabase Auth and Storage (`supabase/tests/supabase-stub.sql`). It then runs the phase 1, 2 and 4 SQL checks and confirms that a second user sees none of the first user's rows in any table, cannot attach a trade to the first user's label or write rows for them, and that the anon role can only call `ping()`. No Supabase project is needed. The real Supabase Auth and Storage are not part of this test: run the SQL checks in a test project for that.
+- **End-to-end tests** (`e2e/`): the public tests (sign-in redirects, 401 from the API, security headers, keyboard order on the sign-in form, manifest and icons, offline page) always run. The signed-in tests (sign in and stay signed in, import the sample workbook twice, filters, add a trade, add a trade offline and sync it once) need a dedicated test user in a test project: set `E2E_EMAIL` and `E2E_PASSWORD`, and build with that project's URL and key. They add trades with symbols unique to each run, so never point them at your real journal.
+- **Continuous integration** (`.github/workflows/ci.yml`): type check, `npm test`, build and end-to-end tests on every push. To run the signed-in tests there, add the repository secrets `E2E_SUPABASE_URL`, `E2E_SUPABASE_ANON_KEY`, `E2E_EMAIL` and `E2E_PASSWORD` for a test project.
 
 ## How data flows
 
@@ -37,6 +45,13 @@ TradeMetrics is an installable, mobile-first personal trading journal that works
 - **Sign-out:** clears the device copy, and warns first when changes have not synced.
 - **Service worker:** precaches the build assets and `/offline`. It keeps the last good HTML shell of each app page; the shells contain no journal data. It never caches `/api/`, and it never caches a redirect to `/login`.
 - **Cross-check:** `dashboard_kpis` remains in the database only as a cross-check ([phase2.sql](supabase/tests/phase2.sql)).
+
+## Phase 5 acceptance checks
+
+- `npm test` passes. It includes the restore-from-backup test (`src/lib/backup.test.ts`), the database security test, every colour pair at WCAG AA in both themes (`src/app/contrast.test.ts`), and the engine on 5,000 generated trades (`src/core/perf.test.ts`; every dashboard and Analytics figure in about 0.2 s).
+- `npm run e2e` passes. The signed-in tests need a test user (see Tests).
+- Dashboard speed was measured in a production build with 5,000 trades on the device: a cold page load rendered the all-time dashboard in about 0.6 s and a year in 0.7 s on a desktop. Long equity curves are thinned to about 400 points for drawing; the figures and the table use every trade.
+- Installability: Lighthouse 12 no longer has a PWA category, so the check uses Chrome's own installability report (no errors) and the manifest test in `e2e/public.spec.ts`.
 
 ## Phase 4 acceptance checks
 

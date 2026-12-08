@@ -198,6 +198,28 @@ function periodKey(date: string, grain: Grain) {
       : date.slice(0, 7) + "-01";
 }
 
+/**
+ * Fewer points for drawing a long equity curve: each bucket keeps its highest,
+ * lowest and deepest-drawdown point, in order, plus the first and last point,
+ * so no peak or trough disappears. Display only: metrics use every point.
+ */
+export function thinEquity(points: readonly EquityPoint[], max = 400): EquityPoint[] {
+  if (points.length <= max) return [...points];
+  const size = Math.ceil(points.length / Math.floor(max / 3));
+  const keep = new Set<number>([0, points.length - 1]);
+  for (let start = 0; start < points.length; start += size) {
+    let hi = start,
+      lo = start,
+      dd = start;
+    for (let i = start; i < Math.min(start + size, points.length); i++) {
+      if (points[i].cum > points[hi].cum) hi = i;
+      if (points[i].cum < points[lo].cum) lo = i;
+      if (points[i].drawdown > points[dd].drawdown) dd = i;
+    }
+    keep.add(hi).add(lo).add(dd);
+  }
+  return [...keep].sort((a, b) => a - b).map((i) => points[i]);
+}
 export function periodTotals(
   trades: readonly Trade[],
   grain: Grain,

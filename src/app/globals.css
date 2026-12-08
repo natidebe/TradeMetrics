@@ -18,7 +18,7 @@
   --flat: #5c5c55;
   --warn: #8a5a00;
   --long: #1f5fa8;
-  --short: #b4561a;
+  --short: #a85016; /* design #B4561A, darkened to pass AA on its tint */
   --gain-tint: #e3ede5;
   --loss-tint: #f6e2df;
   --long-tint: #e4ecf6;
@@ -1424,6 +1424,26 @@ button.menuRow:hover:not(:disabled) {
   display: grid;
   gap: 14px;
   margin-top: 18px;
+}
+
+/* Hidden until focused with the keyboard. */
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--selected);
+  color: var(--on-selected);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skipLink:focus {
+  transform: none;
+}
+.workspace:focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

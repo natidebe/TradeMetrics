@@ -746,3 +746,12 @@ All metrics come from `src/core/calc.ts` (types in `src/core/types.ts`, fixture 
   - Restore runs `restoreLabels` (a server action that creates missing labels and applies the backup's settings), then `src/lib/offline/restore.ts`. Restore keeps trade ids and skips duplicates, so it is idempotent.
 - **Navigation:** Review is a fifth tab. This is a deviation from the four tabs in Section 2, because reviews are a primary screen in Phase 4.
 
+## Phase 5 implementation notes
+
+- **Database test:** `supabase/tests/rls.test.ts` runs the migrations on PGlite (`@electric-sql/pglite`, a dev dependency) with `supabase/tests/supabase-stub.sql` standing in for the Supabase roles, `auth.uid()` and storage. It runs the phase SQL checks and the cross-user tests inside `npm test`. Keep the stub minimal; it is not a replacement for running the checks in a real test project.
+- **End-to-end tests:** Playwright (`@playwright/test`, a dev dependency, config in `playwright.config.ts`) against `npm start` on port 3100. Signed-in tests skip without `E2E_EMAIL` and `E2E_PASSWORD`. `e2e/xlsx.ts` writes the sample workbook as a real .xlsx (checked through read-excel-file in `e2e/xlsx.test.ts`).
+- **Performance:** `thinEquity()` in `src/core/calc.ts` reduces a long equity curve to about 400 points for drawing, keeping each bucket's high, low and deepest drawdown. The equity table renders its rows only when opened.
+- **Accessibility:** a skip link, a focusable `main`, `src/app/contrast.test.ts` for the colour tokens. The light theme's `--short` is `#A85016`, slightly darker than the design's `#B4561A`, which fell short of 4.5:1 on its tint.
+- **Error pages:** `src/app/not-found.tsx`, `src/app/(app)/error.tsx` (keeps the navigation), `src/app/error.tsx` and `src/app/global-error.tsx`.
+- **CI:** `.github/workflows/ci.yml`.
+
