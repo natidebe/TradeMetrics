@@ -4,16 +4,28 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { outcome, sortTrades } from "@/core/calc";
 import { tiltWarnings, tradeWarnings } from "@/core/warnings";
-import { db, getMeta, setMeta, type LocalTrade, type LookupKind, type Slot } from "@/lib/offline/db";
-import { attachImage, localDeleteTrade, localSaveTrade } from "@/lib/offline/repo";
+import {
+  db,
+  getMeta,
+  setMeta,
+  type LocalTrade,
+  type LookupKind,
+  type Slot,
+} from "@/lib/offline/db";
+import {
+  attachImage,
+  localDeleteTrade,
+  localSaveTrade,
+} from "@/lib/offline/repo";
 import { syncNow } from "@/lib/offline/sync";
-import { useJournal, useLive, useOnline } from "@/lib/offline/hooks";
+import { useJournal, useOnline } from "@/lib/offline/hooks";
 import { compressImage } from "@/lib/images";
 import { message, tag as tagSchema } from "@/lib/schemas";
 import { deviceDate, signed } from "@/lib/format";
 import { FirstSync } from "../PageHeader";
 import { Icon } from "../Icons";
 import { showToast } from "../Toast";
+import { PreviewDialog, useShotSrc } from "../Screenshots";
 
 const BADGE = { win: "Win", loss: "Loss", breakeven: "BE" };
 type Last = { symbol?: string; session?: string };
@@ -32,7 +44,10 @@ export function TradeEditor({ editing }: { editing: boolean }) {
   const journal = useJournal();
   const online = useOnline();
   const id = useTradeId(editing);
-  const trade = editing && id ? journal?.rows.find((r) => r.id === id && r.deleted_at === null) : undefined;
+  const trade =
+    editing && id
+      ? journal?.rows.find((r) => r.id === id && r.deleted_at === null)
+      : undefined;
   if (!journal?.loaded || (editing && !id))
     return (
       <>
@@ -70,12 +85,22 @@ function Head({ title }: { title: string }) {
   );
 }
 
-function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<ReturnType<typeof useJournal>> }) {
+function Form({
+  trade,
+  journal,
+}: {
+  trade?: LocalTrade;
+  journal: NonNullable<ReturnType<typeof useJournal>>;
+}) {
   const router = useRouter();
   const { threshold, lookups } = journal;
   const [symbol, setSymbol] = useState(trade?.symbol ?? "");
-  const [sign, setSign] = useState<1 | -1>(trade && trade.result_pct < 0 ? -1 : 1);
-  const [amount, setAmount] = useState(trade ? String(Math.abs(trade.result_pct)) : "");
+  const [sign, setSign] = useState<1 | -1>(
+    trade && trade.result_pct < 0 ? -1 : 1,
+  );
+  const [amount, setAmount] = useState(
+    trade ? String(Math.abs(trade.result_pct)) : "",
+  );
   const [labels, setLabels] = useState<Record<LabelKind, string | null>>({
     sessions: trade?.session_id ?? null,
     setups: trade?.setup_id ?? null,
@@ -100,27 +125,52 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
     setDate(deviceDate());
     void getMeta<Last>(db(), "last").then((last) => {
       if (last?.symbol) setSymbol(last.symbol);
-      if (last?.session && lookups.some((l) => l.id === last.session && !l.archived_at))
+      if (
+        last?.session &&
+        lookups.some((l) => l.id === last.session && !l.archived_at)
+      )
         setLabels((v) => ({ ...v, sessions: last.session! }));
     });
   }, [trade, lookups]);
 
   const recentSymbols = useMemo(
-    () => [...new Set(sortTrades(journal.trades).reverse().map((t) => t.symbol))].slice(0, 8),
+    () =>
+      [
+        ...new Set(
+          sortTrades(journal.trades)
+            .reverse()
+            .map((t) => t.symbol),
+        ),
+      ].slice(0, 8),
     [journal.trades],
   );
   const value = amount.trim() === "" ? null : sign * Number(amount);
-  const result = value === null || Number.isNaN(value) ? null : outcome(value, threshold);
+  const result =
+    value === null || Number.isNaN(value) ? null : outcome(value, threshold);
   const recentTags = useMemo(
-    () => [...new Set(sortTrades(journal.trades).reverse().flatMap((t) => t.tags))].slice(0, 12),
+    () =>
+      [
+        ...new Set(
+          sortTrades(journal.trades)
+            .reverse()
+            .flatMap((t) => t.tags),
+        ),
+      ].slice(0, 12),
     [journal.trades],
   );
-  const checklist = lookups.filter((l) => l.kind === "checklist" && !l.archived_at);
+  const checklist = lookups.filter(
+    (l) => l.kind === "checklist" && !l.archived_at,
+  );
   // Advisory only. Tilt rules look ahead to the next trade, so they apply to new trades.
   const warnings = date
     ? [
-        ...(trade ? [] : tiltWarnings(journal.trades, date, journal.tilt, threshold)),
-        ...tradeWarnings({ date, pct: value !== null && !Number.isNaN(value) ? value : null }, deviceDate()),
+        ...(trade
+          ? []
+          : tiltWarnings(journal.trades, date, journal.tilt, threshold)),
+        ...tradeWarnings(
+          { date, pct: value !== null && !Number.isNaN(value) ? value : null },
+          deviceDate(),
+        ),
       ]
     : [];
 
@@ -157,9 +207,17 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
       );
       for (const [slot, blob] of Object.entries(shots) as [Slot, Blob][])
         await attachImage(db(), saved.id, slot, blob);
-      if (!trade) await setMeta(db(), "last", { symbol: saved.symbol, session: labels.sessions });
+      if (!trade)
+        await setMeta(db(), "last", {
+          symbol: saved.symbol,
+          session: labels.sessions,
+        });
       void syncNow();
-      showToast(navigator.onLine ? "Trade saved." : "Trade saved on this device. It will sync when you are online.");
+      showToast(
+        navigator.onLine
+          ? "Trade saved."
+          : "Trade saved on this device. It will sync when you are online.",
+      );
       if (again) {
         setAmount("");
         setSign(1);
@@ -185,7 +243,8 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
       void syncNow();
       showToast("Trade deleted", {
         label: "Undo",
-        run: () => void localDeleteTrade(db(), trade.id, true).then(() => syncNow()),
+        run: () =>
+          void localDeleteTrade(db(), trade.id, true).then(() => syncNow()),
       });
       router.push("/trades");
     } catch (e) {
@@ -195,7 +254,9 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
   }
 
   const chipGroup = (kind: LabelKind, title: string, hint?: string) => {
-    const options = lookups.filter((l) => l.kind === kind && (!l.archived_at || l.id === labels[kind]));
+    const options = lookups.filter(
+      (l) => l.kind === kind && (!l.archived_at || l.id === labels[kind]),
+    );
     return (
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend>
@@ -203,14 +264,21 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
           {hint && <span className="hint"> · {hint}</span>}
         </legend>
         <div className="chipGroup">
-          {options.length === 0 && <small>Add {title.toLowerCase()} names in Settings.</small>}
+          {options.length === 0 && (
+            <small>Add {title.toLowerCase()} names in Settings.</small>
+          )}
           {options.map((l) => (
             <button
               key={l.id}
               type="button"
               className="chip"
               aria-pressed={labels[kind] === l.id}
-              onClick={() => setLabels((v) => ({ ...v, [kind]: v[kind] === l.id ? null : l.id }))}
+              onClick={() =>
+                setLabels((v) => ({
+                  ...v,
+                  [kind]: v[kind] === l.id ? null : l.id,
+                }))
+              }
             >
               {labels[kind] === l.id && <Icon name="check" />}
               {l.name}
@@ -275,9 +343,19 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
         />
       </label>
       {recentSymbols.length > 0 && (
-        <div className="chipGroup scrollX" aria-label="Recent symbols" style={{ marginTop: -10 }}>
+        <div
+          className="chipGroup scrollX"
+          aria-label="Recent symbols"
+          style={{ marginTop: -10 }}
+        >
           {recentSymbols.map((s) => (
-            <button key={s} type="button" className="chip mono" aria-pressed={symbol === s} onClick={() => setSymbol(s)}>
+            <button
+              key={s}
+              type="button"
+              className="chip mono"
+              aria-pressed={symbol === s}
+              onClick={() => setSymbol(s)}
+            >
               {s}
             </button>
           ))}
@@ -289,7 +367,12 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
         <div className="directionToggle">
           {(["long", "short"] as const).map((d) => (
             <label key={d} className={d}>
-              <input type="radio" name="direction" value={d} defaultChecked={(trade?.direction ?? "long") === d} />
+              <input
+                type="radio"
+                name="direction"
+                value={d}
+                defaultChecked={(trade?.direction ?? "long") === d}
+              />
               <Icon name={d === "long" ? "up" : "down"} />
               {d === "long" ? "Long" : "Short"}
             </label>
@@ -305,7 +388,11 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
           <button
             type="button"
             className="signButton"
-            aria-label={sign === 1 ? "Positive result. Switch to negative" : "Negative result. Switch to positive"}
+            aria-label={
+              sign === 1
+                ? "Positive result. Switch to negative"
+                : "Negative result. Switch to positive"
+            }
             onClick={() => setSign(sign === 1 ? -1 : 1)}
           >
             {sign === 1 ? "+" : "−"}
@@ -332,7 +419,8 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
           )}
         </div>
         <small style={{ display: "block", marginTop: 6 }}>
-          Win above {signed(threshold)} · Loss below {signed(-threshold)} · in between, including the limits, is Breakeven
+          Win above {signed(threshold)} · Loss below {signed(-threshold)} · in
+          between, including the limits, is Breakeven
         </small>
       </div>
 
@@ -350,12 +438,21 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
               ["", "Not rated"],
             ] as const
           ).map(([v, text]) => (
-            <label key={text} style={{ position: "relative", cursor: "pointer" }}>
+            <label
+              key={text}
+              style={{ position: "relative", cursor: "pointer" }}
+            >
               <input
                 type="radio"
                 name="plan_followed"
                 value={v}
-                defaultChecked={(trade?.plan_followed == null ? "" : trade.plan_followed ? "yes" : "no") === v}
+                defaultChecked={
+                  (trade?.plan_followed == null
+                    ? ""
+                    : trade.plan_followed
+                      ? "yes"
+                      : "no") === v
+                }
               />
               {text}
             </label>
@@ -384,21 +481,39 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
             }}
             style={{ flex: 1 }}
           />
-          <button type="button" className="outline" disabled={!tagText.trim()} onClick={() => addTag(tagText)}>
+          <button
+            type="button"
+            className="outline"
+            disabled={!tagText.trim()}
+            onClick={() => addTag(tagText)}
+          >
             Add tag
           </button>
         </div>
         {(tags.length > 0 || recentTags.length > 0) && (
           <div className="chipGroup" style={{ marginTop: 8 }} aria-label="Tags">
             {tags.map((t) => (
-              <button key={t} type="button" className="chip" aria-pressed="true" aria-label={`Remove tag ${t}`} onClick={() => setTags((v) => v.filter((x) => x !== t))}>
+              <button
+                key={t}
+                type="button"
+                className="chip"
+                aria-pressed="true"
+                aria-label={`Remove tag ${t}`}
+                onClick={() => setTags((v) => v.filter((x) => x !== t))}
+              >
                 <Icon name="check" />#{t}
               </button>
             ))}
             {recentTags
               .filter((t) => !tags.includes(t))
               .map((t) => (
-                <button key={t} type="button" className="chip" aria-pressed="false" onClick={() => addTag(t)}>
+                <button
+                  key={t}
+                  type="button"
+                  className="chip"
+                  aria-pressed="false"
+                  onClick={() => addTag(t)}
+                >
                   #{t}
                 </button>
               ))}
@@ -408,7 +523,13 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
 
       <label className="field">
         Date <span className="hint">· {trade ? "trade day" : "today"}</span>
-        <input className="mono" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+        <input
+          className="mono"
+          type="date"
+          required
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
       </label>
 
       <label className="field">
@@ -465,23 +586,44 @@ function Form({ trade, journal }: { trade?: LocalTrade; journal: NonNullable<Ret
       )}
       {trade?.sync === "failed" && trade.error && (
         <p className="errorBox" role="alert">
-          The cloud rejected the last change: {trade.error}. Fix it and save again.
+          The cloud rejected the last change: {trade.error}. Fix it and save
+          again.
         </p>
       )}
 
       {trade && (
         <div className="actions">
           {armed ? (
-            <span className="actions" style={{ padding: 4, border: "1px solid var(--line)", borderRadius: 8 }}>
-              <button type="button" className="outline" onClick={() => arm(false)}>
+            <span
+              className="actions"
+              style={{
+                padding: 4,
+                border: "1px solid var(--line)",
+                borderRadius: 8,
+              }}
+            >
+              <button
+                type="button"
+                className="outline"
+                onClick={() => arm(false)}
+              >
                 Keep
               </button>
-              <button type="button" className="destructive solid" disabled={busy} onClick={() => void remove()}>
+              <button
+                type="button"
+                className="destructive solid"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
                 Yes, delete
               </button>
             </span>
           ) : (
-            <button type="button" className="destructive" onClick={() => arm(true)}>
+            <button
+              type="button"
+              className="destructive"
+              onClick={() => arm(true)}
+            >
               Delete trade
             </button>
           )}
@@ -523,48 +665,58 @@ function Shot({
   pending?: Blob;
   onPick: (file: File) => void;
 }) {
-  const online = useOnline();
-  const stored = useLive(
-    async () => (tradeId ? ((await db().blobs.get(`${tradeId}:${slot}`))?.blob ?? null) : null),
-    [tradeId, slot],
-  );
-  const blob = pending ?? stored ?? null;
-  const [local, setLocal] = useState<string | null>(null);
-  const [broken, setBroken] = useState(false);
-  useEffect(() => {
-    if (!blob) return setLocal(null);
-    const url = URL.createObjectURL(blob);
-    setLocal(url);
-    return () => URL.revokeObjectURL(url);
-  }, [blob]);
-  const remote = path && online && !broken ? "/api/screenshots?path=" + encodeURIComponent(path) : null;
-  const src = local ?? remote;
+  const { src, local, onError } = useShotSrc(tradeId, slot, path, pending);
+  const [viewing, setViewing] = useState(false);
   const title = slot === "before" ? "Before" : "After";
   return (
-    <label className="shot">
-      {src ? (
-        <img src={src} alt={`${title} screenshot`} onError={() => setBroken(true)} />
-      ) : (
-        <span>
-          <Icon name="image" />
-          <br />
-          {path ? "Saved in the cloud. Shows when online." : `Add ${title.toLowerCase()} screenshot`}
+    <div className="shotWrap">
+      <label className="shot">
+        {src ? (
+          <img src={src} alt={`${title} screenshot`} onError={onError} />
+        ) : (
+          <span>
+            <Icon name="image" />
+            <br />
+            {path
+              ? "Saved in the cloud. Shows when online."
+              : `Add ${title.toLowerCase()} screenshot`}
+          </span>
+        )}
+        <span className="caption">
+          {title}
+          {local && !path ? " · not uploaded" : ""}
         </span>
+        <input
+          type="file"
+          accept="image/*"
+          aria-label={`Choose ${title.toLowerCase()} screenshot`}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onPick(file);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {src && (
+        <button
+          type="button"
+          className="shotView"
+          onClick={() => setViewing(true)}
+          aria-label={`View ${title.toLowerCase()} screenshot full size`}
+        >
+          <Icon name="search" /> View
+        </button>
       )}
-      <span className="caption">
-        {title}
-        {local && !path ? " · not uploaded" : ""}
-      </span>
-      <input
-        type="file"
-        accept="image/*"
-        aria-label={`Choose ${title.toLowerCase()} screenshot`}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onPick(file);
-          e.target.value = "";
-        }}
-      />
-    </label>
+      {viewing && src && (
+        <PreviewDialog
+          title={title + " screenshot"}
+          onClose={() => setViewing(false)}
+        >
+          <figure>
+            <img src={src} alt={`${title} screenshot`} />
+          </figure>
+        </PreviewDialog>
+      )}
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import type { LocalTrade } from "@/lib/offline/db";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -13,7 +14,14 @@ import {
 } from "@/core/calc";
 import { useJournal, useOnline } from "@/lib/offline/hooks";
 import { parsePeriod } from "@/lib/period";
-import { monthName, percent, ratio, shortDate, signed, tone } from "@/lib/format";
+import {
+  monthName,
+  percent,
+  ratio,
+  shortDate,
+  signed,
+  tone,
+} from "@/lib/format";
 import { tradesHref } from "@/lib/schemas";
 import { PageHeader, FirstSync } from "../PageHeader";
 import { PeriodNav } from "../PeriodNav";
@@ -22,9 +30,13 @@ import { EquityChart } from "../EquityChart";
 import { PeriodBars } from "../PeriodBars";
 import { BreakdownTable } from "../BreakdownTable";
 import { TradeList } from "../TradeList";
+import { useShots } from "../Screenshots";
+
+const NO_ROWS: LocalTrade[] = [];
 
 export function DashboardView() {
   const journal = useJournal();
+  const shots = useShots(journal?.rows ?? NO_ROWS);
   const online = useOnline();
   const p = useSearchParams().get("p") ?? undefined;
   if (!journal?.loaded)
@@ -45,7 +57,10 @@ export function DashboardView() {
         <PageHeader title="Dashboard" />
         <div className="empty">
           <h2>No trades yet</h2>
-          <p>Log your first trade, or import your Excel workbook to see your performance here.</p>
+          <p>
+            Log your first trade, or import your Excel workbook to see your
+            performance here.
+          </p>
           <div className="actions">
             <Link className="button" href="/trades/new">
               Add trade
@@ -59,10 +74,14 @@ export function DashboardView() {
     );
   const k = kpis(trades, threshold);
   const monthly = period.kind === "month";
-  const bars = periodTotals(trades, monthly ? "week" : "month", threshold).map((r) => ({
-    ...r,
-    label: monthly ? weekLabel(r.start, period.from!, period.to!) : monthName(r.start),
-  }));
+  const bars = periodTotals(trades, monthly ? "week" : "month", threshold).map(
+    (r) => ({
+      ...r,
+      label: monthly
+        ? weekLabel(r.start, period.from!, period.to!)
+        : monthName(r.start),
+    }),
+  );
   const sync = new Map(journal.rows.map((r) => [r.id, r.sync]));
   const recent = sortTrades(trades).slice(-5).reverse();
   const tiles: [string, string, number | null][] = [
@@ -166,7 +185,10 @@ export function DashboardView() {
       <div className="dashGrid">
         <section className="card">
           <EquityChart
-            additive={{ points: equity(trades, "additive"), maxDrawdown: k.maxDrawdown }}
+            additive={{
+              points: equity(trades, "additive"),
+              maxDrawdown: k.maxDrawdown,
+            }}
             compounded={{
               points: equity(trades, "compounded"),
               maxDrawdown: kpis(trades, threshold, "compounded").maxDrawdown,
@@ -181,7 +203,11 @@ export function DashboardView() {
             </div>
             <CalendarGrid
               label={period.label}
-              weeks={calendarMonth(trades, Number(period.from.slice(0, 4)), Number(period.from.slice(5, 7)))}
+              weeks={calendarMonth(
+                trades,
+                Number(period.from.slice(0, 4)),
+                Number(period.from.slice(5, 7)),
+              )}
             />
           </section>
         )}
@@ -192,14 +218,24 @@ export function DashboardView() {
           <div className="cardHead">
             <h2>{monthly ? "Weekly" : "Monthly"} net</h2>
           </div>
-          <PeriodBars rows={bars} caption={monthly ? "Net by week" : "Net by month"} />
+          <PeriodBars
+            rows={bars}
+            caption={monthly ? "Net by week" : "Net by month"}
+          />
         </section>
         <section className="card">
           <div className="cardHead">
             <h2>By session</h2>
-            <Link href={"/analytics" + (p ? "?p=" + period.key : "")}>Analytics</Link>
+            <Link href={"/analytics" + (p ? "?p=" + period.key : "")}>
+              Analytics
+            </Link>
           </div>
-          <BreakdownTable rows={breakdown(trades, "session", threshold)} filter="session" caption="Session" range={range} />
+          <BreakdownTable
+            rows={breakdown(trades, "session", threshold)}
+            filter="session"
+            caption="Session"
+            range={range}
+          />
         </section>
         <section className="card">
           <div className="cardHead">
@@ -207,7 +243,12 @@ export function DashboardView() {
             <Link href={tradesHref(range)}>All trades</Link>
           </div>
           {recent.length ? (
-            <TradeList trades={recent} threshold={threshold} sync={sync} />
+            <TradeList
+              trades={recent}
+              threshold={threshold}
+              sync={sync}
+              shots={shots}
+            />
           ) : (
             <p className="muted">No trades in {period.label}.</p>
           )}

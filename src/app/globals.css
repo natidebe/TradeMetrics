@@ -886,6 +886,120 @@ table.data tbody tr:last-child > * {
 .tradeRows li + li {
   border-top: 1px solid var(--line);
 }
+.tradeItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tradeItem .tradeRow {
+  flex: 1;
+  min-width: 0;
+}
+/* Screenshot preview in a trade row: a 48 px tile with a 44 px+ tap target. */
+.shotThumb {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  overflow: hidden;
+}
+.shotThumb img,
+.shotThumb .shotMissing {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shotThumb .shotMissing small {
+  display: none;
+}
+.shotThumb .count {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--selected);
+  color: var(--on-selected);
+  font: 600 11px/18px var(--mono);
+}
+.shotMissing {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 120px;
+  color: var(--muted);
+}
+.shotThumb .shotMissing {
+  min-height: 0;
+}
+.shotViewer {
+  margin: auto;
+  width: min(960px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+}
+.shotViewer::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+.shotViewerImages {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .shotViewerImages:has(figure + figure) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.shotViewerImages figure {
+  margin: 0;
+}
+.shotViewerImages img {
+  display: block;
+  width: 100%;
+  max-height: calc(100dvh - 140px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--panel);
+}
+.shotViewerImages figcaption {
+  margin-top: 6px;
+  font: 500 13px var(--mono);
+  color: var(--muted);
+}
+.shotWrap {
+  position: relative;
+}
+.shotView {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.shotView svg {
+  width: 16px;
+  height: 16px;
+}
 .tradeRow {
   display: flex;
   align-items: center;
